@@ -1,0 +1,104 @@
+"""Opslag: bewaart alle gegevens in één databasebestand (data/jarvis.db).
+
+Elke module beheert zijn eigen tabellen met opslag.structuur(module, [stappen]).
+Een structuurwijziging is ALTIJD een nieuwe stap achteraan; wijzig nooit een oude stap.
+Voor elke wijziging aan een bestaande database wordt eerst een back-up gemaakt.
+"""
+
+import os
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+
+
+class Opslag:
+    def __init__(self, map_: Path, dagelijkse_backups: int = 14):
+        self.map = Path(map_)
+        self.backupmap = self.map / "backups"
+        self.pad = self.map / "jarvis.db"
+        self.dagelijkse_backups = dagelijkse_backups
+        for m in (self.map, self.backupmap):
+            m.mkdir(parents=True, exist_ok=True)
+            os.chmod(m, 0o700)  # alleen jouw Mac-gebruiker mag erbij
+        if self.pad.exists() and self.pad.stat().st_size:
+            self._dagelijkse_backup()
+        with self.verbinding() as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS structuur (module TEXT PRIMARY KEY, versie INTEGER NOT NULL)"
+            )
+        os.chmod(self.pad, 0o600)
+
+    @contextmanager
+    def verbinding(self):
+        """Alles binnen één 'with' lukt samen, of wordt samen teruggedraaid."""
+        db = sqlite3.connect(self.pad, timeout=10, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        try:
+            db.execute("PRAGMA foreign_keys = ON")
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
+        finally:
+            db.close()
+
+    def structuur(self, module: str, stappen: list[list[str]]) -> None:
+        with self.verbinding() as db:
+            rij = db.execute("SELECT versie FROM structuur WHERE module = ?", (module,)).fetchone()
+            heeft_gegevens = db.execute("SELECT 1 FROM structuur LIMIT 1").fetchone()
+        versie = rij["versie"] if rij else 0
+        if versie > len(stappen):
+            raise RuntimeError(
+                f"De gegevens van '{module}' zijn gemaakt door een nieuwere versie van Jarvis. "
+                "Er is niets gewijzigd."
+            )
+        if versie == len(stappen):
+            return
+        if heeft_gegevens:
+            self.backup(f"voor-wijziging-{module}-v{versie + 1}")
+        with self.verbinding() as db:
+            for stap in stappen[versie:]:
+                for opdracht in stap:
+                    db.execute(opdracht)
+            db.execute(
+                "INSERT INTO structuur VALUES (?, ?) "
+                "ON CONFLICT(module) DO UPDATE SET versie = excluded.versie",
+                (module, len(stappen)),
+            )
+
+    def backup(self, reden: str) -> Path:
+        stempel = datetime.now().strftime("%Y-%m-%d_%H%M%S_%f")
+        doel = self.backupmap / f"{stempel}_{reden}.db"
+        self._kopieer(doel)
+        return doel
+
+    def _dagelijkse_backup(self) -> None:
+        doel = self.backupmap / f"{datetime.now():%Y-%m-%d}_dagelijks.db"
+        if not doel.exists():
+            self._kopieer(doel)
+        oud = sorted(self.backupmap.glob("*_dagelijks.db"))[: -max(1, self.dagelijkse_backups)]
+        for pad in oud:
+            pad.unlink()
+
+    def _kopieer(self, doel: Path) -> None:
+        # Eerst een tijdelijk bestand: een half gelukte kopie lijkt zo nooit een goede back-up.
+        tijdelijk = doel.with_suffix(".bezig")
+        bron, kopie = sqlite3.connect(self.pad), sqlite3.connect(tijdelijk)
+        try:
+            bron.backup(kopie)
+        finally:
+            kopie.close()
+            bron.close()
+        os.chmod(tijdelijk, 0o600)
+        tijdelijk.replace(doel)
+
+
+def start(jarvis) -> None:
+    jarvis.opslag = Opslag(
+        jarvis.instellingen.datamap,
+        jarvis.instellingen.getal("opslag", "dagelijkse_backups"),
+    )
