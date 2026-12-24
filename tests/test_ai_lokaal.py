@@ -11,7 +11,7 @@ VRAAG = [{"role": "user", "content": "Hi"}]
 
 
 def model(antwoorder):
-    return LokaalModel("llama3.2:3b", "http://ollama", 4096, 8000, httpx2.MockTransport(antwoorder))
+    return LokaalModel("llama3.2:3b", "http://ollama", 4096, 8000, transport=httpx2.MockTransport(antwoorder))
 
 
 def verzamel(m):
@@ -35,6 +35,8 @@ def test_antwoord_in_stukjes():
     assert verzamel(model(ollama)) == ["Good ", "evening."]
     assert gezien["messages"][0] == {"role": "system", "content": "SYS"}
     assert gezien["options"]["num_ctx"] == 4096
+    assert gezien["messages"][-1]["content"].startswith("Hi\n\n(Reply in English")
+    assert VRAAG == [{"role": "user", "content": "Hi"}]  # de bewaarde vraag blijft schoon
 
 
 def test_begrijpelijke_fouten():

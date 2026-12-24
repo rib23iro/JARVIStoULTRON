@@ -6,12 +6,15 @@ programmeert niet: leg alles uit in gewone taal, in het Nederlands, stap voor st
 ## Stand van zaken
 
 - [x] Fase 1: chatpagina, login, gratis lokaal model (Ollama), Claude als keuze, PWA
-- [ ] Fase 1 op de Mac van de eigenaar: Ollama en het model installeren, echt proberen
+- [x] Ollama en het model staan op de Mac van de eigenaar
+- [ ] De eigenaar heeft Jarvis zelf gestart en geprobeerd
 - [ ] Toegang vanaf de telefoon met Tailscale Serve (pas als fase 1 op de Mac werkt)
 - [ ] Later, nog NIET bouwen: planning, marketing kledingmerk, stem (ElevenLabs), Whoop,
       Saxo Bank (alleen lezen)
 
-Nog nooit getest met een echt model: Ollama en Claude zijn alleen nagebootst.
+Getest met het echte model llama3.2:3b via Ollama. Claude is alleen nagebootst.
+Het kleine model vergeet snel de antwoordtaal; daarom stuurt `ai_lokaal.py` bij elke vraag een
+herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het dat soms.
 
 ## Starten en testen
 

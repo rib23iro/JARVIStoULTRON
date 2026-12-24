@@ -11,8 +11,10 @@ class LokaalModel:
     label = "Lokaal (gratis)"
     betaald = False
 
-    def __init__(self, model, adres, context_tokens, geschiedenis_tekens, transport=None):
+    def __init__(self, model, adres, context_tokens, geschiedenis_tekens,
+                 antwoordtaal="English", transport=None):
         self.model = model
+        self.antwoordtaal = antwoordtaal
         self.context_tokens = context_tokens
         self.geschiedenis_tekens = geschiedenis_tekens
         # Het eerste antwoord kan even duren: het model moet dan nog geladen worden.
@@ -37,6 +39,13 @@ class LokaalModel:
         return None if namen & {self.model, f"{self.model}:latest"} else self._geen_model
 
     async def antwoord(self, systeem, berichten):
+        # Een klein model vergeet de taal snel. Een herinnering bij de laatste vraag helpt;
+        # die wordt alleen meegestuurd en niet bewaard.
+        *eerder, laatste = berichten
+        herinnering = (
+            f"(Reply in {self.antwoordtaal}, unless this message explicitly asks for another language.)"
+        )
+        berichten = [*eerder, {**laatste, "content": f"{laatste['content']}\n\n{herinnering}"}]
         verzoek = {
             "model": self.model,
             "messages": [{"role": "system", "content": systeem}, *berichten],
@@ -80,4 +89,5 @@ def start(jarvis) -> None:
         inst.tekst("ai_lokaal", "adres"),
         inst.getal("ai_lokaal", "context_tokens"),
         inst.getal("ai_lokaal", "geschiedenis_tekens"),
+        inst.tekst("algemeen", "antwoordtaal"),
     )
