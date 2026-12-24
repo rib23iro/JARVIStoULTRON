@@ -1,0 +1,226 @@
+"""Gesprekken: bewaart berichten en vraagt de gekozen AI om antwoord.
+
+Een antwoord wordt op de achtergrond gemaakt en bewaard. Valt je telefoon halverwege
+in slaap, dan staat het antwoord er gewoon als je terugkomt.
+"""
+
+import asyncio
+import json
+import logging
+from datetime import datetime
+
+from fastapi import HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from kern.ai import AIFout
+
+log = logging.getLogger("jarvis")
+
+STRUCTUUR = [
+    [
+        "CREATE TABLE gesprekken (id INTEGER PRIMARY KEY AUTOINCREMENT, titel TEXT NOT NULL, "
+        "ai TEXT NOT NULL, gewijzigd TEXT NOT NULL)",
+        "CREATE TABLE berichten (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "gesprek_id INTEGER NOT NULL REFERENCES gesprekken(id) ON DELETE CASCADE, "
+        "rol TEXT NOT NULL, tekst TEXT NOT NULL, ai TEXT NOT NULL, tijd TEXT NOT NULL)",
+        "CREATE INDEX berichten_per_gesprek ON berichten (gesprek_id, id)",
+    ]
+]
+
+
+def nu() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def systeemtekst(inst) -> str:
+    """Persoonlijkheid + merkinfo + datum + taal, telkens vers uit config/."""
+    delen = [inst.document("persoonlijkheid.md")]
+    if merk := inst.document("merk.md"):
+        delen.append(f"Background on the user's clothing brand:\n{merk}")
+    delen.append(f"Today is {datetime.now():%A %d %B %Y}.")
+    delen.append(
+        f"Always answer in {inst.tekst('algemeen', 'antwoordtaal')}, even when the user writes in "
+        "another language, unless the user explicitly asks for a different language."
+    )
+    return "\n\n".join(d for d in delen if d)
+
+
+def kies_geschiedenis(berichten: list[dict], max_tekens: int) -> list[dict]:
+    """De nieuwste berichten die passen. Begint altijd met een bericht van de gebruiker."""
+    if len(berichten[-1]["content"]) > max_tekens:
+        raise AIFout(f"Je bericht is te lang voor dit model (maximaal {max_tekens} tekens).")
+    gekozen, totaal = [], 0
+    for bericht in reversed(berichten):
+        totaal += len(bericht["content"])
+        if totaal > max_tekens:
+            break
+        gekozen.insert(0, dict(bericht))
+    while gekozen[0]["role"] != "user":
+        gekozen.pop(0)
+    samen = []
+    for bericht in gekozen:  # onbeantwoorde vragen achter elkaar worden één bericht
+        if samen and samen[-1]["role"] == bericht["role"]:
+            samen[-1]["content"] += "\n\n" + bericht["content"]
+        else:
+            samen.append(bericht)
+    return samen
+
+
+class NieuwBericht(BaseModel):
+    ai: str
+    tekst: str = Field(default="", max_length=40000)
+    gesprek_id: int | None = None
+    opnieuw: bool = False  # beantwoord de laatste, onbeantwoorde vraag alsnog
+
+
+class Lopend:
+    def __init__(self):
+        self.tekst = ""
+        self.wachtrij = asyncio.Queue()
+        self.taak = None
+
+
+def start(jarvis) -> None:
+    app, opslag, inst = jarvis.app, jarvis.opslag, jarvis.instellingen
+    opslag.structuur("gesprekken", STRUCTUUR)
+    lopend: dict[int, Lopend] = {}
+
+    def zoek(db, gesprek_id):
+        rij = db.execute("SELECT * FROM gesprekken WHERE id = ?", (gesprek_id,)).fetchone()
+        if rij is None:
+            raise HTTPException(404, "Dit gesprek bestaat niet (meer).")
+        return rij
+
+    def voeg_toe(db, gesprek_id, rol, tekst, ai):
+        db.execute(
+            "INSERT INTO berichten (gesprek_id, rol, tekst, ai, tijd) VALUES (?, ?, ?, ?, ?)",
+            (gesprek_id, rol, tekst, ai, nu()),
+        )
+        db.execute("UPDATE gesprekken SET gewijzigd = ?, ai = ? WHERE id = ?", (nu(), ai, gesprek_id))
+
+    async def beantwoord(gesprek_id, ai_naam, bezig):
+        ai = jarvis.ai[ai_naam]
+        try:
+            with opslag.verbinding() as db:
+                rijen = db.execute(
+                    "SELECT rol AS role, tekst AS content FROM berichten WHERE gesprek_id = ? ORDER BY id",
+                    (gesprek_id,),
+                ).fetchall()
+            berichten = kies_geschiedenis([dict(r) for r in rijen], ai.geschiedenis_tekens)
+            async for stuk in ai.antwoord(systeemtekst(inst), berichten):
+                bezig.tekst += stuk
+                bezig.wachtrij.put_nowait({"stuk": stuk})
+            if not bezig.tekst.strip():
+                raise AIFout("Er kwam een leeg antwoord terug.")
+        except AIFout as fout:
+            bezig.wachtrij.put_nowait({"fout": str(fout)})
+        except Exception:
+            log.exception("Onverwachte fout bij het antwoorden")
+            bezig.wachtrij.put_nowait({"fout": "Er ging iets onverwachts mis. Kijk in het Terminal-venster."})
+        finally:
+            if bezig.tekst.strip():  # ook een half of gestopt antwoord bewaren
+                with opslag.verbinding() as db:
+                    voeg_toe(db, gesprek_id, "assistant", bezig.tekst, ai_naam)
+
+    async def stop(gesprek_id):
+        if bezig := lopend.get(gesprek_id):
+            bezig.taak.cancel()
+            await asyncio.wait([bezig.taak])
+
+    @app.get("/api/status")
+    async def status():
+        redenen = await asyncio.gather(*(ai.status() for ai in jarvis.ai.values()))
+        return {
+            "naam": inst.tekst("algemeen", "naam"),
+            "standaard": inst.tekst("ai", "standaard"),
+            "ai": [
+                {"naam": naam, "label": ai.label, "betaald": ai.betaald, "reden": reden}
+                for (naam, ai), reden in zip(jarvis.ai.items(), redenen)
+            ],
+            "modulefouten": jarvis.modulefouten,
+        }
+
+    @app.get("/api/gesprekken")
+    def lijst():
+        with opslag.verbinding() as db:
+            rijen = db.execute("SELECT * FROM gesprekken ORDER BY gewijzigd DESC, id DESC").fetchall()
+        return [dict(r) for r in rijen]
+
+    @app.get("/api/gesprekken/{gesprek_id}")
+    async def lees(gesprek_id: int):
+        with opslag.verbinding() as db:
+            gesprek = dict(zoek(db, gesprek_id))
+            rijen = db.execute(
+                "SELECT rol, tekst, ai, tijd FROM berichten WHERE gesprek_id = ? ORDER BY id", (gesprek_id,)
+            ).fetchall()
+        bezig = lopend.get(gesprek_id)
+        return {
+            **gesprek,
+            "berichten": [dict(r) for r in rijen],
+            "bezig": bezig is not None,
+            "concept": bezig.tekst if bezig else "",
+        }
+
+    @app.delete("/api/gesprekken/{gesprek_id}")
+    async def verwijder(gesprek_id: int):
+        await stop(gesprek_id)
+        with opslag.verbinding() as db:
+            zoek(db, gesprek_id)
+            db.execute("DELETE FROM gesprekken WHERE id = ?", (gesprek_id,))
+        return {"verwijderd": True}
+
+    @app.post("/api/gesprekken/{gesprek_id}/stop")
+    async def stoppen(gesprek_id: int):
+        await stop(gesprek_id)
+        return {"gestopt": True}
+
+    @app.post("/api/berichten")
+    async def verstuur(nieuw: NieuwBericht):
+        if nieuw.ai not in jarvis.ai:
+            raise HTTPException(400, "Deze AI-module staat uit of kon niet starten.")
+        if nieuw.gesprek_id in lopend:
+            raise HTTPException(409, "Jarvis is nog bezig met het vorige antwoord.")
+        tekst = nieuw.tekst.strip()
+        with opslag.verbinding() as db:
+            if nieuw.opnieuw:
+                gesprek = dict(zoek(db, nieuw.gesprek_id))
+                laatste = db.execute(
+                    "SELECT rol FROM berichten WHERE gesprek_id = ? ORDER BY id DESC", (gesprek["id"],)
+                ).fetchone()
+                if laatste is None or laatste["rol"] != "user":
+                    raise HTTPException(409, "Deze vraag is al beantwoord.")
+            else:
+                if not tekst:
+                    raise HTTPException(400, "Typ eerst een bericht.")
+                if nieuw.gesprek_id is None:
+                    kop = " ".join(tekst.split())
+                    titel = kop if len(kop) <= 48 else kop[:47].rstrip() + "…"
+                    rij = db.execute(
+                        "INSERT INTO gesprekken (titel, ai, gewijzigd) VALUES (?, ?, ?)",
+                        (titel, nieuw.ai, nu()),
+                    )
+                    gesprek = {"id": rij.lastrowid, "titel": titel}
+                else:
+                    gesprek = dict(zoek(db, nieuw.gesprek_id))
+                voeg_toe(db, gesprek["id"], "user", tekst, nieuw.ai)
+
+        gesprek_id = gesprek["id"]
+        bezig = lopend[gesprek_id] = Lopend()
+        bezig.taak = asyncio.create_task(beantwoord(gesprek_id, nieuw.ai, bezig))
+
+        def klaar(_):
+            lopend.pop(gesprek_id, None)
+            bezig.wachtrij.put_nowait({"klaar": True})
+
+        bezig.taak.add_done_callback(klaar)
+
+        async def stroom():
+            yield json.dumps({"gesprek": {"id": gesprek_id, "titel": gesprek["titel"]}}) + "\n"
+            while True:
+                deel = await bezig.wachtrij.get()
+                yield json.dumps(deel) + "\n"
+                if "klaar" in deel:
+                    return
+
+        return StreamingResponse(stroom(), media_type="application/x-ndjson")

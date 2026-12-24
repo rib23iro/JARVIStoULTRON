@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Jarvis</title>
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161a18" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jarvis">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icoon-192.png">
+  <link rel="apple-touch-icon" href="/icoon-180.png">
+  <link rel="stylesheet" href="/stijl.css">
+</head>
+<body>
+  <main id="login" hidden>
+    <form id="login-form">
+      <h1>Jarvis</h1>
+      <input type="text" name="username" value="jarvis" autocomplete="username" hidden>
+      <label for="wachtwoord">Wachtwoord</label>
+      <input id="wachtwoord" type="password" autocomplete="current-password" required>
+      <p id="login-fout" class="fout" role="alert"></p>
+      <button class="hoofdknop">Inloggen</button>
+    </form>
+  </main>
+
+  <div id="jarvis" hidden>
+    <aside id="zijbalk" aria-label="Gesprekken">
+      <button id="nieuw" class="hoofdknop">Nieuw gesprek</button>
+      <nav id="lijst"></nav>
+      <button id="uitloggen" class="stil">Uitloggen</button>
+    </aside>
+    <div id="waas" hidden></div>
+
+    <section id="chat">
+      <header>
+        <button id="menu" class="stil" aria-label="Gesprekken tonen" aria-expanded="false">☰</button>
+        <h1 id="titel">Jarvis</h1>
+        <select id="ai" aria-label="AI-model"></select>
+      </header>
+      <p id="melding" role="status" hidden></p>
+      <div id="berichten" aria-live="polite"></div>
+      <form id="invoer">
+        <textarea id="tekst" rows="1" placeholder="Bericht aan Jarvis" aria-label="Bericht aan Jarvis" maxlength="40000"></textarea>
+        <button id="verstuur" class="hoofdknop">Verstuur</button>
+        <button id="stop" class="hoofdknop" type="button" hidden>Stop</button>
+      </form>
+    </section>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

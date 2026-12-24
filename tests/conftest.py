@@ -25,3 +25,31 @@ def wijzig(basismap):
         assert oud in tekst, f"'{oud}' staat niet in instellingen.ini"
         pad.write_text(tekst.replace(oud, nieuw, 1))
     return _wijzig
+
+
+WACHTWOORD = "proef-wachtwoord"  # bestaat alleen in de tests
+
+
+@pytest.fixture
+def maak_client(basismap):
+    """Start een proef-Jarvis. Roep wijzig() aan vóór maak_client()."""
+    from fastapi.testclient import TestClient
+
+    from kern.jarvis import bouw
+
+    open_clients = []
+
+    def _maak(ingelogd=True):
+        jarvis = bouw(basismap)
+        jarvis.login.stel_wachtwoord_in(WACHTWOORD)
+        client = TestClient(jarvis.app, base_url="http://localhost")
+        client.__enter__()
+        open_clients.append(client)
+        client.jarvis = jarvis
+        if ingelogd:
+            assert client.post("/api/login", json={"wachtwoord": WACHTWOORD}).status_code == 200
+        return client
+
+    yield _maak
+    for client in open_clients:
+        client.__exit__(None, None, None)

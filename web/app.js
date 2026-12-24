@@ -1,0 +1,357 @@
+"use strict";
+// De webpagina van Jarvis. Gegevens en sleutels blijven op de server.
+
+const $ = (id) => document.getElementById(id);
+let status = { ai: [], standaard: "", modulefouten: {} };
+let gesprekId = null;   // null = nieuw, nog leeg gesprek
+let aantal = 0;         // aantal berichten in beeld
+let bezig = false;
+let beurt = 0;          // verandert bij elke wissel van gesprek; oude antwoorden worden dan genegeerd
+
+async function api(pad, opties = {}) {
+  let r;
+  try {
+    r = await fetch(pad, {
+      method: opties.methode || "GET",
+      headers: opties.data ? { "Content-Type": "application/json" } : {},
+      body: opties.data ? JSON.stringify(opties.data) : undefined,
+    });
+  } catch {
+    throw new Error("Geen verbinding met Jarvis. Staat je Mac aan en is Jarvis gestart?");
+  }
+  if (!r.ok) {
+    const fout = await r.json().catch(() => ({}));
+    if (r.status === 401 && pad !== "/api/login") toonLogin();
+    const tekst = fout.fout || (typeof fout.detail === "string" ? fout.detail : "Er ging iets mis.");
+    throw Object.assign(new Error(tekst), { code: r.status });
+  }
+  return opties.stroom ? r : r.json();
+}
+
+// ---------- Schermen ----------
+function toonLogin() {
+  beurt++;
+  $("jarvis").hidden = true;
+  $("berichten").replaceChildren();
+  $("lijst").replaceChildren();
+  $("login").hidden = false;
+  $("wachtwoord").focus();
+}
+
+async function toonJarvis() {
+  $("login").hidden = true;
+  $("jarvis").hidden = false;
+  await laadStatus();
+  await laadLijst();
+  nieuwGesprek();
+}
+
+function meld(tekst) {
+  $("melding").textContent = tekst || "";
+  $("melding").hidden = !tekst;
+}
+
+function zetBezig(aan) {
+  bezig = aan;
+  $("verstuur").hidden = aan;
+  $("stop").hidden = !aan;
+  $("ai").disabled = aan;
+}
+
+function menu(open) {
+  document.body.classList.toggle("menu-open", open);
+  $("waas").hidden = !open;
+  $("menu").setAttribute("aria-expanded", open);
+}
+
+// ---------- AI-keuze ----------
+async function laadStatus() {
+  const gekozen = $("ai").value;
+  status = await api("/api/status");
+  $("ai").replaceChildren(...status.ai.map((a) => new Option(a.label, a.naam)));
+  kiesAi(gekozen || status.standaard);
+}
+
+function kiesAi(naam) {
+  if (status.ai.some((a) => a.naam === naam)) $("ai").value = naam;
+  toonAiMelding();
+}
+
+function toonAiMelding() {
+  const ai = status.ai.find((a) => a.naam === $("ai").value);
+  const kapot = Object.entries(status.modulefouten).map(([m, f]) => `Module ${m} werkt niet: ${f}`);
+  if (!ai) kapot.push("Er staat geen AI-module aan in config/instellingen.ini.");
+  meld([ai && ai.reden, ...kapot].filter(Boolean).join(" "));
+}
+
+// ---------- Berichten tonen ----------
+// Alles gaat als gewone tekst op de pagina, dus een antwoord kan nooit code uitvoeren.
+function opmaak(doel, tekst) {
+  doel.replaceChildren();
+  tekst.split(/```[^\n]*\n?/).forEach((deel, i) => {
+    if (i % 2) {
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.textContent = deel.replace(/\n$/, "");
+      pre.append(code);
+      doel.append(pre);
+      return;
+    }
+    for (const stuk of deel.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/)) {
+      const vet = stuk.length > 4 && stuk.startsWith("**");
+      const code = !vet && stuk.length > 2 && stuk.startsWith("`");
+      if (!vet && !code) { doel.append(stuk); continue; }
+      const el = document.createElement(vet ? "strong" : "code");
+      el.textContent = vet ? stuk.slice(2, -2) : stuk.slice(1, -1);
+      doel.append(el);
+    }
+  });
+}
+
+function voegToe(rol, tekst, ai) {
+  if (!aantal++) $("berichten").replaceChildren();
+  const el = document.createElement("div");
+  el.className = `bericht ${rol}`;
+  const inhoud = document.createElement("div");
+  inhoud.className = "inhoud";
+  if (rol === "user") inhoud.textContent = tekst; else opmaak(inhoud, tekst);
+  el.append(inhoud);
+  if (rol === "assistant") {
+    const bron = document.createElement("div");
+    bron.className = "bron";
+    bron.textContent = (status.ai.find((a) => a.naam === ai) || { label: ai }).label;
+    el.append(bron);
+  }
+  $("berichten").append(el);
+  return inhoud;
+}
+
+function toonProbleem(tekst) {
+  const el = document.createElement("div");
+  el.className = "probleem";
+  const p = document.createElement("p");
+  p.className = "fout";
+  p.textContent = tekst;
+  const knop = document.createElement("button");
+  knop.textContent = "Opnieuw proberen";
+  knop.onclick = () => { if (!bezig) { el.remove(); vraag("", true); } };
+  el.append(p, knop);
+  $("berichten").append(el);
+  onderaan(true);
+}
+
+function onderaan(altijd) {
+  const b = $("berichten");
+  if (altijd || b.scrollHeight - b.scrollTop - b.clientHeight < 140) b.scrollTop = b.scrollHeight;
+}
+
+// ---------- Gesprekken ----------
+async function laadLijst() {
+  const lijst = await api("/api/gesprekken");
+  $("lijst").replaceChildren(...lijst.map((g) => {
+    const rij = document.createElement("div");
+    rij.className = "gesprek" + (g.id === gesprekId ? " actief" : "");
+    const open = document.createElement("button");
+    open.className = "open";
+    open.textContent = g.titel;
+    open.onclick = () => { menu(false); openGesprek(g.id); };
+    const weg = document.createElement("button");
+    weg.className = "weg";
+    weg.textContent = "✕";
+    weg.setAttribute("aria-label", `Verwijder ${g.titel}`);
+    weg.onclick = () => verwijder(g);
+    rij.append(open, weg);
+    return rij;
+  }));
+}
+
+function nieuwGesprek() {
+  beurt++;
+  gesprekId = null;
+  aantal = 0;
+  zetBezig(false);
+  $("titel").textContent = "Jarvis";
+  const leeg = document.createElement("p");
+  leeg.className = "leeg";
+  leeg.textContent = "Waarmee kan Jarvis helpen?";
+  $("berichten").replaceChildren(leeg);
+  kiesAi(status.standaard);
+  document.querySelectorAll(".gesprek.actief").forEach((e) => e.classList.remove("actief"));
+  if (matchMedia("(hover: hover)").matches) $("tekst").focus();
+}
+
+async function openGesprek(id) {
+  const mijn = ++beurt;
+  try {
+    const g = await api(`/api/gesprekken/${id}`);
+    if (mijn !== beurt) return;
+    gesprekId = id;
+    aantal = 0;
+    $("berichten").replaceChildren();
+    $("titel").textContent = g.titel;
+    kiesAi(g.ai);
+    g.berichten.forEach((b) => voegToe(b.rol, b.tekst, b.ai));
+    zetBezig(g.bezig);
+    if (g.bezig) volg(id, mijn, g);
+    else if (g.berichten.at(-1)?.rol === "user") toonProbleem("Deze vraag is nog niet beantwoord.");
+    onderaan(true);
+    await laadLijst();
+  } catch (fout) {
+    if (mijn === beurt) meld(fout.message);
+  }
+}
+
+// Een antwoord volgen dat al liep, bijvoorbeeld na het ontgrendelen van je telefoon.
+async function volg(id, mijn, g) {
+  const el = voegToe("assistant", g.concept, g.ai);
+  while (mijn === beurt) {
+    if (g.concept) opmaak(el, g.concept); else denkt(el);
+    onderaan();
+    await new Promise((r) => setTimeout(r, 1200));
+    if (mijn !== beurt) return;
+    try { g = await api(`/api/gesprekken/${id}`); } catch (fout) { meld(fout.message); continue; }
+    if (!g.bezig && mijn === beurt) return openGesprek(id);
+  }
+}
+
+function denkt(el) {
+  const s = document.createElement("span");
+  s.className = "denkt";
+  s.textContent = "Jarvis denkt na…";
+  el.replaceChildren(s);
+}
+
+async function verwijder(g) {
+  if (!confirm(`"${g.titel}" definitief verwijderen?`)) return;
+  try {
+    await api(`/api/gesprekken/${g.id}`, { methode: "DELETE" });
+    if (g.id === gesprekId) nieuwGesprek();
+    await laadLijst();
+  } catch (fout) { meld(fout.message); }
+}
+
+async function vraag(tekst, opnieuw = false) {
+  const mijn = beurt;
+  const ai = $("ai").value;
+  zetBezig(true);
+  let antwoord = "", probleem = "", klaar = false, begonnen = false, el = null;
+  if (!opnieuw) voegToe("user", tekst, ai);
+  el = voegToe("assistant", "", ai);
+  denkt(el);
+  onderaan(true);
+  try {
+    const r = await api("/api/berichten", { methode: "POST", stroom: true, data: { ai, tekst, gesprek_id: gesprekId, opnieuw } });
+    const lezer = r.body.getReader();
+    const vertaler = new TextDecoder();
+    let rest = "";
+    for (;;) {
+      const { value, done } = await lezer.read();
+      if (done) break;
+      rest += vertaler.decode(value, { stream: true });
+      const regels = rest.split("\n");
+      rest = regels.pop();
+      for (const deel of regels.filter(Boolean).map((x) => JSON.parse(x))) {
+        if (mijn !== beurt) { lezer.cancel(); laadLijst().catch(() => {}); return; }
+        if (deel.gesprek) {
+          begonnen = true;
+          gesprekId = deel.gesprek.id;
+          $("titel").textContent = deel.gesprek.titel;
+          laadLijst().catch(() => {});
+        }
+        if (deel.stuk) { antwoord += deel.stuk; opmaak(el, antwoord); onderaan(); }
+        if (deel.fout) probleem = deel.fout;
+        if (deel.klaar) klaar = true;
+      }
+    }
+  } catch (fout) {
+    if (mijn !== beurt) return;
+    if (!begonnen) {
+      // Niet aangekomen: haal het weg en zet je tekst terug, zodat er niets verloren gaat.
+      el.parentElement.remove();
+      aantal--;
+      if (!opnieuw) {
+        $("berichten").lastElementChild?.remove();
+        aantal--;
+        $("tekst").value = tekst;
+        groei();
+      }
+      zetBezig(false);
+      meld(fout.message);
+      return;
+    }
+  }
+  if (mijn !== beurt) return;
+  if (!klaar) return openGesprek(gesprekId);  // verbinding viel weg: verder volgen
+  zetBezig(false);
+  if (!antwoord) { el.parentElement.remove(); aantal--; probleem ||= "Gestopt voordat er een antwoord was."; }
+  if (probleem && antwoord) meld(probleem); else if (probleem) toonProbleem(probleem); else meld("");
+  laadLijst().catch(() => {});
+}
+
+function groei() {
+  const t = $("tekst");
+  t.style.height = "auto";
+  t.style.height = `${t.scrollHeight + 2}px`;
+}
+
+// ---------- Knoppen ----------
+$("login-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("login-fout").textContent = "";
+  try {
+    await api("/api/login", { methode: "POST", data: { wachtwoord: $("wachtwoord").value } });
+    $("wachtwoord").value = "";
+    await toonJarvis();
+  } catch (fout) { $("login-fout").textContent = fout.message; }
+};
+$("uitloggen").onclick = async () => {
+  try { await api("/api/uitloggen", { methode: "POST" }); menu(false); toonLogin(); } catch (fout) { meld(fout.message); }
+};
+$("invoer").onsubmit = (e) => {
+  e.preventDefault();
+  const tekst = $("tekst").value.trim();
+  if (!tekst || bezig) return;
+  $("tekst").value = "";
+  groei();
+  vraag(tekst);
+};
+$("tekst").oninput = groei;
+$("tekst").onkeydown = (e) => {
+  // Op de computer verstuurt Enter; op de telefoon maakt Enter een nieuwe regel.
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(hover: hover)").matches) {
+    e.preventDefault();
+    $("invoer").requestSubmit();
+  }
+};
+$("stop").onclick = () => {
+  if (gesprekId) api(`/api/gesprekken/${gesprekId}/stop`, { methode: "POST" }).catch((f) => meld(f.message));
+};
+$("nieuw").onclick = () => { menu(false); nieuwGesprek(); };
+$("menu").onclick = () => { menu(true); laadLijst().catch(() => {}); };
+$("waas").onclick = () => menu(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu(false); });
+
+let vorigeAi = "";
+$("ai").onfocus = () => { vorigeAi = $("ai").value; };
+$("ai").onchange = async () => {
+  const ai = status.ai.find((a) => a.naam === $("ai").value);
+  if (ai.betaald && !confirm("Claude kost een klein bedrag per bericht. Je berichten en het eerdere deel van dit gesprek gaan dan naar Anthropic. Doorgaan?")) {
+    $("ai").value = vorigeAi;
+  }
+  vorigeAi = $("ai").value;
+  await laadStatus().catch((f) => meld(f.message));
+};
+
+// Terug in de app: toon wat er intussen op je andere apparaat is gebeurd.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || $("jarvis").hidden || bezig) return;
+  laadStatus().catch((f) => meld(f.message));
+  if (gesprekId) openGesprek(gesprekId); else laadLijst().catch(() => {});
+});
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+api("/api/ingelogd").then((s) => (s.ingelogd ? toonJarvis() : toonLogin())).catch((fout) => {
+  toonLogin();
+  $("login-fout").textContent = fout.message;
+});
