@@ -1,0 +1,76 @@
+# Jarvis
+
+Persoonlijke AI-assistent die lokaal op een Mac draait. De eigenaar is beginner en
+programmeert niet: leg alles uit in gewone taal, in het Nederlands, stap voor stap.
+
+## Stand van zaken
+
+- [x] Fase 1: chatpagina, login, gratis lokaal model (Ollama), Claude als keuze, PWA
+- [ ] Fase 1 op de Mac van de eigenaar: Ollama en het model installeren, echt proberen
+- [ ] Toegang vanaf de telefoon met Tailscale Serve (pas als fase 1 op de Mac werkt)
+- [ ] Later, nog NIET bouwen: planning, marketing kledingmerk, stem (ElevenLabs), Whoop,
+      Saxo Bank (alleen lezen)
+
+Nog nooit getest met een echt model: Ollama en Claude zijn alleen nagebootst.
+
+## Starten en testen
+
+- Starten: dubbelklik `start.command`, daarna http://localhost:8000. Stoppen: Control + C.
+- Alle tests: dubbelklik `test.command`, of `.venv/bin/python -m pytest -q`
+- Wachtwoord wijzigen: `.venv/bin/python wachtwoord.py`
+
+## Indeling
+
+| Plek | Inhoud |
+|---|---|
+| `config/instellingen.ini` | Alle instellingen, en welke modules aan staan |
+| `config/persoonlijkheid.md`, `config/merk.md` | Karakter van Jarvis en info over het merk |
+| `kern/instellingen.py` | Leest config/ en .env |
+| `kern/jarvis.py` | Laadt de vaste onderdelen en de modules die aan staan |
+| `kern/ai.py` | De afspraak waaraan elke AI-module zich houdt |
+| `modules/opslag.py`, `login.py`, `gesprekken.py`, `webpagina.py` | Vaste onderdelen |
+| `modules/ai_lokaal.py`, `ai_claude.py` | AI-modules, uit te zetten onder `[modules]` |
+| `web/` | De webpagina, zonder bouwstap |
+| `data/` | Gegevens en back-ups. Niet in git |
+| `.env` | API-sleutels. Niet in git |
+
+## Een module toevoegen
+
+1. Maak `modules/naam.py` met een functie `start(jarvis)`. Die krijgt `jarvis.app` (adressen),
+   `jarvis.opslag`, `jarvis.instellingen` en `jarvis.ai`.
+2. Zet `naam = aan` onder `[modules]` en instellingen onder `[naam]`.
+3. Zet adressen onder `/api/`; die zijn dan vanzelf alleen na login bereikbaar.
+4. Schrijf `tests/test_naam.py`, zonder echt internet of echte sleutels.
+
+Een optionele module die niet kan starten, wordt overgeslagen en op de pagina gemeld.
+
+## Afspraken
+
+- Eerst een plan in gewone taal en akkoord, dan pas bouwen. Kies de eenvoudigste techniek.
+- Na elke wijziging alle tests draaien. Na elke werkende stap een git-commit met een
+  duidelijke Nederlandse omschrijving.
+- Jarvis antwoordt in het Engels. De pagina, meldingen, uitleg en commits zijn Nederlands.
+- Het gratis model is de standaard. Nooit vanzelf overschakelen naar een betaald model.
+- Claude: de prijs van elk model staat onder `[ai_claude_prijzen]`; de maandlimiet rekent
+  ermee. Het is een schatting, het echte bedrag staat in de Claude Console.
+- Opslag: verander nooit een bestaande stap in `STRUCTUUR`, voeg een nieuwe toe. Dan maakt
+  `opslag.py` eerst een back-up. De back-ups staan op dezelfde Mac.
+- Sleutels alleen in `.env`, die de eigenaar zelf invult. Nooit in chat, logboek of browser.
+- De server luistert alleen op 127.0.0.1. Telefoon via Tailscale Serve (HTTPS). Nooit
+  Tailscale Funnel, nooit poorten openen op de router.
+- Voor Tailscale moet de volledige naam van de Mac bij `toegestane_namen` staan.
+- De login is met opzet niet uit te zetten.
+- De service worker bewaart alleen de lege app, nooit gesprekken. Komt er een bestand bij
+  in `web/`, zet het dan in `sw.js` en verhoog het nummer in `OPSLAG`.
+
+## Verhuizen naar een server
+
+Kopieer de map met `data/` en `.env`, zet een HTTPS-doorgeefluik (reverse proxy) voor
+127.0.0.1:8000 dat `X-Forwarded-Proto` meestuurt, en zet de servernaam bij
+`toegestane_namen`. `start.command` is alleen voor de Mac; gebruik daar `server.py`.
+
+## Bijzonderheden
+
+- Python 3.10.0 op deze Mac: pytest 9 werkt daar niet mee, daarom versie 8. Python 3.10
+  krijgt geen beveiligingsupdates meer; een nieuwere versie is aan te raden.
+- Git was bij de start niet geïnstalleerd. De eerste commits zijn gemaakt met een hulpprogramma.
