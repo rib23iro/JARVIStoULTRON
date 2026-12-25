@@ -124,6 +124,8 @@ def start(jarvis) -> None:
             if gedaan := await voer_uit(jarvis.agenten, rijen, ai):
                 bron, bezig.tekst = gedaan
                 bezig.bewaar = getattr(bezig.tekst, "bewaar", None)
+                if beeld := getattr(bezig.tekst, "beeld", None):
+                    bezig.wachtrij.put_nowait({"beeld": beeld})  # vóór de tekst: eerst het scherm, dan praten
                 bezig.wachtrij.put_nowait({"bron": bron, "stuk": bezig.tekst})
                 return
             berichten = kies_geschiedenis(rijen, ai.geschiedenis_tekens)

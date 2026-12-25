@@ -129,6 +129,29 @@
       <div id="info-onder"></div>
     </main>
   </div>
+  <section id="uitleg" aria-label="Explanation" hidden>
+    <header>
+      <div>
+        <h2 id="uitleg-titel"></h2>
+        <p id="uitleg-onder"></p>
+      </div>
+      <button id="uitleg-dicht" class="hoofdknop">Close</button>
+    </header>
+    <ol id="uitleg-stappen"></ol>
+    <div id="uitleg-podium" class="paneel">
+      <canvas id="uitleg-doek" aria-hidden="true"></canvas>
+      <img id="uitleg-plaatje" alt="" hidden>
+      <p id="uitleg-nu" aria-live="polite"></p>
+      <div id="uitleg-bediening">
+        <button id="uitleg-vorige" class="schakelaar-los" aria-label="Previous step">‹</button>
+        <button id="uitleg-pauze" class="schakelaar-los">Pause</button>
+        <button id="uitleg-volgende" class="schakelaar-los" aria-label="Next step">›</button>
+        <div id="uitleg-balk"></div>
+      </div>
+    </div>
+    <div id="uitleg-feiten"></div>
+  </section>
+  <script src="/uitleg.js"></script>
   <script src="/app.js"></script>
   <script src="/stem.js"></script>
   <script src="/herinneringen.js"></script>

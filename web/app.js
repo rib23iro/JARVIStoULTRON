@@ -116,6 +116,7 @@ function toonLogin() {
   $("lijst").replaceChildren();
   $("login").hidden = false;
   Info.zet(false);
+  Uitleg.dicht();
   Stem.uit();
   Herinneringen.zet(false);
   $("wachtwoord").focus();
@@ -134,6 +135,7 @@ async function toonJarvis() {
 // Het adres bepaalt het scherm (#info), zodat de terugknop van je telefoon ook werkt.
 function kiesScherm() {
   if ($("jarvis").hidden) return;
+  Uitleg.dicht();  // van scherm wisselen (of afscheid nemen) sluit ook de uitleg
   const info = location.hash === "#info" && status.modules.includes("infoscherm");
   // Waar de grote ring stond, vóór het scherm wisselt: daarvandaan zoomt hij uit.
   const van = info && !$("chat").hidden ? $("ring-knop").getBoundingClientRect() : null;
@@ -343,6 +345,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
   const mijn = beurt;
   const ai = $("ai").value;
   zetBezig(true);
+  Uitleg.dicht();
   let antwoord = "", probleem = "", klaar = false, begonnen = false, el = null;
   if (!opnieuw) voegToe("user", tekst, ai);
   el = voegToe("assistant", "", ai);
@@ -367,6 +370,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
           $("titel").textContent = deel.gesprek.titel;
           laadLijst().catch(() => {});
         }
+        if (deel.beeld) Uitleg.toon(deel.beeld);
         if (deel.bron) el.nextElementSibling.textContent = deel.bron;
         if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; if (gesproken) Stem.stuk(deel.stuk); opmaak(el, antwoord); onderaan(); }
         if (deel.fout) probleem = deel.fout;

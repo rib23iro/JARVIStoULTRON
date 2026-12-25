@@ -45,6 +45,15 @@ class NietBewaren(str):
         return nieuw
 
 
+class MetBeeld(str):
+    """Een antwoord met een uitleg op het scherm. `beeld` gaat naar de pagina en wordt niet bewaard."""
+
+    def __new__(cls, antwoord: str, beeld: dict):
+        nieuw = super().__new__(cls, antwoord)
+        nieuw.beeld = beeld
+        return nieuw
+
+
 async def _wacht(antwoord):
     """direct() en doe() mogen ook async zijn, bijvoorbeeld om iets van internet te halen."""
     return await antwoord if inspect.isawaitable(antwoord) else antwoord

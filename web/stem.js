@@ -183,6 +183,7 @@ const Stem = (() => {
       if (!geluid || mijn !== ronde) return;
       praat = true;
       stand("Ultron is speaking", "spreekt");
+      Uitleg.zegt(zin);  // het scherm wijst de stap aan die hij nu vertelt
       await new Promise((af) => {
         speelt = ctx.createBufferSource();
         speelt.buffer = geluid;
