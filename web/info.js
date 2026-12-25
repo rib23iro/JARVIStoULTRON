@@ -115,11 +115,13 @@ const Info = (() => {
       doek.height = Math.round(h * schaal);
     }
     const c = doek.getContext("2d");
-    const licht = getComputedStyle(document.documentElement).getPropertyValue("--licht").trim();
+    const stijl = getComputedStyle(document.documentElement);
+    const licht = stijl.getPropertyValue("--licht").trim();
+    const geluid = Number(stijl.getPropertyValue("--geluid")) || 0;
     const kleur = (a) => `rgb(${licht} / ${a})`;
     c.setTransform(schaal, 0, 0, schaal, b / 2 * schaal, h / 2 * schaal);
     c.clearRect(-b / 2, -h / 2, b, h);
-    const r = Math.min(h * 0.4, b * 0.36);
+    const r = Math.min(h * 0.4, b * 0.36) * (1 + geluid * 0.08);
     const gloed = c.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.3);
     gloed.addColorStop(0, kleur(0.05));
     gloed.addColorStop(0.72, kleur(0.24));
@@ -162,14 +164,20 @@ const Info = (() => {
     }
   }
 
+  let loop = 0;
   function animeer() {
     cancelAnimationFrame(tekenen);
     const stil = getComputedStyle(document.documentElement).getPropertyValue("--beweging").trim() === "0"
       || matchMedia("(prefers-reduced-motion: reduce)").matches;
     let vorige = -100;
+    const tempo = { rust: 1, luistert: 1.6, denkt: 6, spreekt: 3 };  // de bol leeft mee met het gesprek
     const stap = (t) => {
       if (!zichtbaar) return;
-      if (t - vorige > 48) { bol(stil ? 0 : t); vorige = t; }  // ongeveer 20 beelden per seconde spaart je Mac
+      if (t - vorige > 48) {
+        if (!stil) loop += Math.min(t - vorige, 100) * tempo[document.body.dataset.ring];
+        bol(loop);
+        vorige = t;
+      }  // ongeveer 20 beelden per seconde spaart je Mac
       if (!stil) tekenen = requestAnimationFrame(stap);
     };
     tekenen = requestAnimationFrame(stap);

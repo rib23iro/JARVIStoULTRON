@@ -48,18 +48,43 @@ def client(maak_client):
     return c
 
 
-def test_luisteren(client):
-    client.luisteraar.versta = NepLuisteraar("Hey Ultron, tea please")
-    r = client.post("/api/stem/luister", content=b"\0\0" * 100).json()
-    assert r == {"tekst": "Hey Ultron, tea please", "gewekt": True}
-    r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100).json()
-    assert r == {"tekst": "tea please", "gewekt": True}
+def luister(client, gehoord, wekwoord=False):
+    client.luisteraar.versta = NepLuisteraar(gehoord)
+    return client.post(f"/api/stem/luister{'?wekwoord=1' if wekwoord else ''}", content=b"\0\0" * 100).json()
+
+
+def test_wekken(client):
+    assert luister(client, "Hey Ultron, tea please", True) == {"tekst": "tea please", "gewekt": True, "afscheid": ""}
+    assert luister(client, "Ultron, Ultron!", True) == {"tekst": "", "gewekt": True, "afscheid": ""}
+
+
+def test_open_gesprek_heeft_geen_naam_nodig(client):
+    assert luister(client, "And tomorrow?") == {"tekst": "And tomorrow?", "gewekt": False, "afscheid": ""}
+    assert luister(client, "Hey Ultron, tea please")["tekst"] == "tea please"  # mag wel
+    for geruis in ("", "...", "Thanks for watching!", "you"):
+        assert luister(client, geruis)["tekst"] == ""
+
+
+@pytest.mark.parametrize("gehoord", [
+    "Goodbye.", "Okay, thank you, that's all.", "That will be all for now.", "Stop listening", "Hey Ultron, go to sleep",
+    "Tot straks!", "Dat is alles, bedankt.",
+])
+def test_afscheid(client, gehoord):
+    assert luister(client, gehoord)["afscheid"]
+
+
+@pytest.mark.parametrize("gehoord", [
+    "Is that all?", "How do you say goodbye in French?", "Thank you.", "That's all I know about Tokyo, tell me more",
+    "Stop the timer", "Remind me to say goodbye at five",
+])
+def test_geen_afscheid(client, gehoord):
+    assert luister(client, gehoord)["afscheid"] == "" and luister(client, gehoord)["tekst"] == gehoord
 
 
 def test_wat_niet_voor_ultron_is_wordt_vergeten(client):
     client.luisteraar.versta = NepLuisteraar("my secret plans")
     r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100)
-    assert r.json() == {"tekst": "", "gewekt": False}
+    assert r.json() == {"tekst": "", "gewekt": False, "afscheid": ""}
     assert client.get("/api/gesprekken").json() == []
     assert b"secret plans" not in client.jarvis.opslag.pad.read_bytes()
 
@@ -88,4 +113,4 @@ def test_luistert_niet_naar_zijn_eigen_herinnering(client):
     client.luisteraar.versta = NepLuisteraar("Ultron, remind me at five to call Sam")
     client.spreker.hoorde_zichzelf = lambda seconden: True
     r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100)
-    assert r.json() == {"tekst": "", "gewekt": False}
+    assert r.json() == {"tekst": "", "gewekt": False, "afscheid": ""}

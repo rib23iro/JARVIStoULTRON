@@ -2,6 +2,7 @@
 
 Alles gebeurt op deze Mac, gratis en zonder internet. Geluid wordt nooit bewaard. Wat hij
 hoort terwijl hij op "Hey Ultron" wacht, wordt meteen vergeten als het niet voor hem is.
+Na "Hey Ultron" is het gesprek open: dan is alles wat hij verstaat een vraag aan hem.
 """
 
 import asyncio
@@ -25,6 +26,22 @@ RITME = 16000              # geluidsmetingen per seconde die Whisper verwacht
 MAX_BYTES = 30 * RITME * 2  # 30 seconden
 
 
+AFSCHEID = re.compile(
+    r"^\W*(?:(?:ok|okay|okey|alright|all right|great|no|nee|thanks|thank you|thank you very much|bedankt|dank je|"
+    r"dankjewel|well|so|and|now)\W+)*(?:good ?bye|bye(?: bye)?|good ?night|see you(?: later| tomorrow)?|"
+    r"that(?:'s| is| will be|'ll be) (?:all|it|everything)|stop listening|(?:you can )?go to sleep|we(?:'re| are) done|"
+    r"doei|dag|tot (?:straks|ziens|later|morgen)|welterusten|dat (?:is|was) (?:alles|het)|stop (?:maar )?met luisteren|"
+    r"ga (?:maar )?slapen)(?:\W+(?:for now|for today|then|now|thanks|thank you|please|voor nu|voor vandaag|dan|bedankt))*\W*$",
+    re.I)
+TOT_ZIENS = "Very well. I will be here."
+# Dit maakt Whisper soms van geruis. In een open gesprek is dat geen vraag.
+GERUIS = {"you", "thanks for watching", "thank you for watching", "bye-bye for watching", "subtitles by the amara org community"}
+
+
+def is_geruis(tekst: str) -> bool:
+    return not re.search(r"\w", tekst) or re.sub(r"[^\w\s]", "", tekst).strip().lower() in GERUIS
+
+
 def maak_wekwoord(namen: list[str]) -> re.Pattern:
     """De naam en woorden die er voor de spraakherkenning op lijken, met of zonder 'Hey' ervoor."""
     return re.compile(
@@ -36,8 +53,10 @@ def maak_wekwoord(namen: list[str]) -> re.Pattern:
 
 def zoek_wekwoord(tekst: str, wekwoord: re.Pattern) -> tuple[bool, str]:
     """'Hey Ultron, hoe laat is het?' -> (True, 'hoe laat is het?')"""
-    gevonden = wekwoord.match(tekst)
-    return (True, gevonden.group(1).strip()) if gevonden else (False, "")
+    gewekt = False
+    while gevonden := wekwoord.match(tekst):  # "Ultron, Ultron!" is ook één keer roepen
+        gewekt, tekst = True, gevonden.group(1).strip()
+    return gewekt, tekst if gewekt else ""
 
 
 def schoon_gehoord(tekst: str) -> str:
@@ -144,7 +163,7 @@ def start(jarvis) -> None:
     taal = inst.tekst("stem", "taal").lower()
     if taal not in ("auto", "en", "nl"):
         raise InstellingFout(f"'taal' onder [stem] moet auto, en of nl zijn, maar er staat '{taal}'.")
-    vervolg = inst.getal("stem", "vervolg_seconden")
+    minuten = inst.getal("stem", "gesprek_minuten")
     naam = inst.tekst("algemeen", "naam")
     wekwoord_patroon = maak_wekwoord([naam, *inst.lijst("stem", "klinkt_als")])
     luisteraar = Luisteraar(inst.datamap / "modellen" / MODEL, taal, naam)
@@ -162,7 +181,7 @@ def start(jarvis) -> None:
 
     @app.get("/api/stem")
     def status():
-        return {"reden": luisteraar.reden() or spreker.reden(), "vervolg_seconden": vervolg}
+        return {"reden": luisteraar.reden() or spreker.reden(), "gesprek_minuten": minuten}
 
     @app.post("/api/stem/klaarzetten")
     async def klaarzetten():
@@ -183,12 +202,13 @@ def start(jarvis) -> None:
         if len(geluid) % 2:
             raise HTTPException(400, "Dit is geen geldige opname.")
         if spreker.hoorde_zichzelf(len(geluid) / 2 / RITME):  # een herinnering is geen vraag
-            return {"tekst": "", "gewekt": False}
+            return {"tekst": "", "gewekt": False, "afscheid": ""}
         tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""
-        if not wekwoord:
-            return {"tekst": tekst, "gewekt": True}
         gewekt, opdracht = zoek_wekwoord(tekst, wekwoord_patroon)
-        return {"tekst": opdracht, "gewekt": gewekt}  # niet voor Ultron? Dan gaat de tekst nergens heen.
+        if not gewekt and not wekwoord:  # het gesprek is al open: de naam hoeft er niet meer bij
+            opdracht = "" if is_geruis(tekst) else tekst
+        # Niet voor Ultron? Dan is opdracht leeg en gaat de tekst nergens heen.
+        return {"tekst": opdracht, "gewekt": gewekt, "afscheid": TOT_ZIENS if AFSCHEID.match(opdracht) else ""}
 
     @app.post("/api/stem/spreek")
     async def spreek(verzoek: SpreekVerzoek):

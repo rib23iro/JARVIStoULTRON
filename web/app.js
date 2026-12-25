@@ -59,6 +59,7 @@ async function toonJarvis() {
   await laadLijst();
   nieuwGesprek();
   kiesScherm();
+  if (status.modules.includes("stem")) Stem.start();
 }
 
 // Het adres bepaalt het scherm (#info), zodat de terugknop van je telefoon ook werkt.
@@ -79,7 +80,7 @@ function meld(tekst) {
 
 function zetBezig(aan) {
   bezig = aan;
-  zetRing(aan ? "denkt" : Stem.praat() ? "spreekt" : "rust");
+  zetRing(aan ? "denkt" : Stem.ring());
   $("verstuur").hidden = aan;
   $("stop").hidden = !aan;
   $("ai").disabled = aan;
@@ -99,9 +100,10 @@ async function laadStatus() {
   $("ai").replaceChildren(...status.ai.map((a) => new Option(a.label, a.naam)));
   kiesAi(gekozen || status.standaard);
   $("ai").hidden = status.ai.length < 2;
-  $("naar-info").hidden = !status.modules.includes("infoscherm");
   const stem = status.modules.includes("stem");
-  $("praat").hidden = $("wek").hidden = !stem;
+  // Met de stem opent het infoscherm vanzelf na "Hey Ultron". Zonder stem is er een knop voor nodig.
+  $("naar-info").hidden = stem || !status.modules.includes("infoscherm");
+  document.querySelectorAll(".microfoon").forEach((knop) => { knop.hidden = !stem; });
   $("ring-knop").disabled = !stem;
   Herinneringen.zet(status.modules.includes("herinneringen"));
 }
@@ -311,7 +313,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
       }
       zetBezig(false);
       meld(fout.message);
-      return;
+      return fout.message;
     }
   }
   if (mijn !== beurt) return;
@@ -320,6 +322,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
   if (!antwoord) { el.parentElement.remove(); aantal--; probleem ||= "Gestopt voordat er een antwoord was."; }
   if (probleem && antwoord) meld(probleem); else if (probleem) toonProbleem(probleem); else meld("");
   laadLijst().catch(() => {});
+  return probleem;
 }
 
 function groei() {

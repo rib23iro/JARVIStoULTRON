@@ -14,7 +14,7 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] De eigenaar heeft Ultron zelf gestart; chatten werkt
 - [x] Startscherm met ring en infoscherm met echte gegevens
 - [ ] Toegang vanaf de telefoon met Tailscale Serve (eigenaar wil dit later doen)
-- [x] Gratis lokale stem: praatknop en "Hey Ultron" (Whisper en de stem van macOS)
+- [x] Gratis lokale stem met "Hey Ultron", zonder knoppen (Whisper en de stem van macOS)
 - [ ] De eigenaar heeft de stem met een echte microfoon geprobeerd
 - [x] Agentsysteem en eenmalige herinneringen, hardop en met een melding
 - [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 3. Whoop, 4. Shopify (alleen lezen),
@@ -98,7 +98,13 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Naam wijzigen: `naam` onder `[algemeen]` en `klinkt_als` onder `[stem]`; de tekst op de pagina staat in
   `web/`. "Hey Alton" wekt hem soms ook; dat komt door de hint die "Ultron" beter laat verstaan.
 - Stem: geluid wordt nooit bewaard. Wat hij hoort zonder "Hey Ultron" wordt meteen vergeten en
-  komt nooit in een logboek. Luisteren kan alleen als de pagina open is en de knop aan staat.
+  komt nooit in een logboek. Luisteren kan alleen als de pagina open is.
+- Wens van de eigenaar: geen praatknop en geen knop naar het infoscherm. Hij luistert vanzelf zodra de
+  pagina open is. Eén keer "Hey Ultron" opent het infoscherm en een gesprek dat open blijft; de naam is dan
+  niet meer nodig. Het sluit na "goodbye"/"that's all" of na `gesprek_minuten` stilte. In een open gesprek
+  wordt alles wat hij verstaat een vraag en dus bewaard. "Microfoon aan/uit" is er alleen voor privacy.
+- Eén tabblad tegelijk heeft de microfoon (Web Locks); het nieuwste wint.
+- De standaardbrowser van de eigenaar is Safari. Daar is dit niet automatisch te testen; getest in Edge.
 - Tests gebruiken `tests/proefconfig/`, niet `config/`. Zet een nieuwe instelling in allebei.
 - De login is met opzet niet uit te zetten.
 - De service worker bewaart alleen de lege app, nooit gesprekken. Komt er een bestand bij
