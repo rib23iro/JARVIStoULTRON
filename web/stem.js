@@ -335,7 +335,7 @@ const Stem = (() => {
     knop.onclick = () => { if (modus === "uit") { onthoud("aan"); aan(); } else { onthoud("uit"); uit(); } };
   });
   $("ring-knop").onclick = () => { if (modus === "gesprek" && doof) onderbreek(); else location.hash = "info"; };
-  $("bol").onclick = onderbreek;
+  $("info-ring").onclick = onderbreek;
   document.addEventListener("visibilitychange", () => { if (!document.hidden && overgenomen) aan(); });
 
   return {

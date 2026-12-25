@@ -64,7 +64,8 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 2. Zet `naam = aan` onder `[modules]` en instellingen onder `[naam]`.
 3. Zet adressen onder `/api/`; die zijn dan vanzelf alleen na login bereikbaar.
 4. Iets op het infoscherm tonen? Meld een functie aan in `jarvis.panelen["naam"]`, zie
-   `kern/paneel.py`. De webpagina hoeft niet aangepast te worden. Heeft het paneel dezelfde titel als
+   `kern/paneel.py`. Alleen panelen met `agent=True` staan op het scherm (wens van de eigenaar); van de
+   andere zie je alleen problemen, bovenaan. De webpagina hoeft niet aangepast te worden. Heeft het paneel dezelfde titel als
    een naam bij `nog_niet_gekoppeld`, dan verdwijnt het gedimde paneel vanzelf.
 5. Moet hij iets dóén of gegevens ophalen? Meld een `Agent` aan in `jarvis.agenten["naam"]`, zie
    `kern/agenten.py`. Iets dat moet blijven lopen: een async functie in `jarvis.achtergrond`.
@@ -88,10 +89,11 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   Tailscale Funnel, nooit poorten openen op de router.
 - Voor Tailscale moet de volledige naam van de Mac bij `toegestane_namen` staan.
 - Het infoscherm toont alleen echte gegevens. Nooit verzonnen cijfers of nepstatussen.
-- Uiterlijk (wens van de eigenaar, 2026-12-25): donker rood en grijs, veel ringen om de ring en de bol,
+- Uiterlijk (wens van de eigenaar, 2026-12-25): donker rood en grijs, veel ringen en veel beweging; de ring zoomt uit naar het infoscherm,
+  waarna alles tegelijk verschijnt. De bol is vervangen door dezelfde ring.
   ULTRON als eigen getekende letters (`.merk`, geen lettertypebestand). Met de stem toont het startscherm
   alleen de ring: geen tekstbalk, knoppen of tekst, behalve bij een probleem. Een klik op de ring opent het
-  infoscherm; typen en eerdere gesprekken zitten daar onder Snelknoppen.
+  infoscherm; knoppen voor typen en eerdere gesprekken staan daar linksboven.
   Kleur, tekstgrootte en animaties staan onder `[uiterlijk]`. Houd animaties licht.
 - Agenten: de code doet het werk, het rekenen en het antwoord. Het AI-model kiest hooguit welke functie
   past, en alleen bij twijfel. Verwijderen gebeurt nooit op een gok van het model.

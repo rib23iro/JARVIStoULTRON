@@ -31,6 +31,17 @@
       <circle class="grijs" cx="200" cy="200" r="160" stroke-width=".75" opacity=".5"/>
       <path class="grijs" stroke-width="1.5" d="M200 2v22M200 376v22M2 200h22M376 200h22"/>
     </svg>
+    <div class="golf"></div>
+    <div class="golf tweede"></div>
+    <div class="veeg draait snel"></div>
+    <svg class="punten draait vlug" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="181" pathLength="360" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.1 119.9"/>
+      <circle class="wit" cx="200" cy="200" r="164" pathLength="360" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 179.9" stroke-dashoffset="-50"/>
+    </svg>
+    <svg class="punten draait snel terug" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="154" pathLength="360" stroke-width="3" stroke-dasharray="28 92"/>
+      <circle class="wit" cx="200" cy="200" r="121" pathLength="360" stroke-width="2" stroke-dasharray="60 30 8 82"/>
+    </svg>
     <div class="gloed"></div>
     <svg class="bogen draait terug" viewBox="0 0 400 400" aria-hidden="true">
       <circle cx="200" cy="200" r="148" pathLength="360" stroke-width="7" stroke-dasharray="52 128"/>
@@ -59,6 +70,8 @@
     <aside id="zijbalk" aria-label="Eerdere gesprekken" inert>
       <button id="nieuw" class="hoofdknop">Nieuw gesprek</button>
       <nav id="lijst"></nav>
+      <button id="snel-backup" class="stil">Back-up maken</button>
+      <p id="snel-melding" role="status"></p>
       <button id="uitloggen" class="stil">Uitloggen</button>
     </aside>
     <div id="waas" hidden></div>
@@ -71,7 +84,7 @@
       </header>
       <p id="melding" role="status" hidden></p>
       <div id="kern">
-        <button id="ring-knop" aria-label="Infoscherm openen, of Ultron onderbreken"><div class="ring"></div></button>
+        <button id="ring-knop" class="ring-knop" aria-label="Infoscherm openen, of Ultron onderbreken"><div class="ring"></div></button>
         <p id="stem-stand" role="status"></p>
       </div>
       <div id="berichten" aria-live="polite"></div>
@@ -89,7 +102,11 @@
 
     <main id="info" hidden>
       <header>
-        <button id="naar-chat" class="hoofdknop">Startscherm</button>
+        <div id="info-knoppen">
+          <button id="naar-chat" class="hoofdknop">Startscherm</button>
+          <button id="snel-nieuw" class="schakelaar-los">Typen</button>
+          <button id="snel-gesprekken" class="schakelaar-los">Gesprekken</button>
+        </div>
         <div id="info-klok"><strong id="info-tijd"></strong><span id="info-datum"></span></div>
         <div id="info-kant">
           <p id="info-stand" role="status"></p>
@@ -99,8 +116,8 @@
       <div id="info-boven">
         <div id="info-links"></div>
         <div id="info-midden">
-          <canvas id="bol" aria-hidden="true"></canvas>
-          <h1><svg class="merk" viewBox="-3 -3 274 46" role="img" aria-label="Ultron"><path d="M0 0V34L6 40H26L32 34V0M48 0V40H76M92 0H124M108 0V40M140 40V0H162L172 10V12L162 22H140M158 22L172 40M198 0H210L220 10V30L210 40H198L188 30V10ZM236 40V0L268 40V0"/></svg></h1>
+          <h1 class="verborgen">Ultron</h1>
+          <button id="info-ring" class="ring-knop" aria-label="Ultron onderbreken"><div class="ring"></div></button>
           <div id="info-gesprek">
             <p id="info-stem" role="status"></p>
             <p id="info-vraag"></p>
@@ -109,18 +126,7 @@
         </div>
         <div id="info-rechts"></div>
       </div>
-      <div id="info-rij">
-        <div id="info-onder"></div>
-        <section class="paneel" id="snel">
-          <h2>Snelknoppen</h2>
-          <button id="snel-nieuw">Typen met Ultron</button>
-          <button id="snel-gesprekken">Eerdere gesprekken</button>
-          <button id="snel-laatste">Laatste gesprek openen</button>
-          <button id="snel-backup">Back-up maken</button>
-          <p id="snel-melding" role="status"></p>
-        </section>
-      </div>
-      <div id="info-later"></div>
+      <div id="info-onder"></div>
     </main>
   </div>
   <script src="/app.js"></script>

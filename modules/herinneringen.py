@@ -248,7 +248,8 @@ def start(jarvis) -> None:
             m = datetime.fromisoformat(r["moment"])
             dag = "Vandaag" if m.date() == nu.date() else f"{m:%d-%m}"
             regels.append(regel(r["tekst"], f"{dag} om {m:%H:%M}", GOED))
-        return paneel("Herinneringen", regels or [regel("Geen herinneringen", 'Zeg: "Remind me at five to..."', UIT)])
+        return paneel("Herinneringen", regels or [regel("Geen herinneringen", 'Zeg: "Remind me at five to..."', UIT)],
+                      agent=True)
 
     jarvis.panelen["herinneringen"] = info_paneel
 

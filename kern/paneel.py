@@ -8,9 +8,10 @@ zonder dat er iets aan de webpagina hoeft te veranderen.
 GOED, LET_OP, FOUT, UIT = "goed", "let_op", "fout", "uit"
 
 
-def paneel(titel: str, regels: list[dict], vorm: str = "lijst") -> dict:
-    """vorm: 'lijst', of 'meters' voor ronde meters."""
-    return {"titel": titel, "vorm": vorm, "regels": regels}
+def paneel(titel: str, regels: list[dict], vorm: str = "lijst", agent: bool = False) -> dict:
+    """vorm: 'lijst', of 'meters' voor ronde meters.
+    agent: alleen panelen van agenten staan op het scherm; van de rest verschijnen alleen problemen."""
+    return {"titel": titel, "vorm": vorm, "regels": regels, "agent": agent}
 
 
 def regel(naam: str, waarde: str = "", stand: str = "", deel: float | None = None,

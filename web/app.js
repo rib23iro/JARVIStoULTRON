@@ -66,9 +66,12 @@ async function toonJarvis() {
 function kiesScherm() {
   if ($("jarvis").hidden) return;
   const info = location.hash === "#info" && status.modules.includes("infoscherm");
+  // Waar de grote ring stond, vóór het scherm wisselt: daarvandaan zoomt hij uit.
+  const van = info && !$("chat").hidden ? $("ring-knop").getBoundingClientRect() : null;
   $("chat").hidden = info;
   $("info").hidden = !info;
-  Info.zet(info);
+  Info.zet(info, van);
+  zetRing(document.body.dataset.ring);  // een net zichtbare ring krijgt hetzelfde tempo
   if (!info) onderaan(true);
 }
 addEventListener("hashchange", kiesScherm);
@@ -379,14 +382,6 @@ $("naar-info").onclick = () => { location.hash = "info"; };
 $("naar-chat").onclick = () => { if (!bezig) nieuwGesprek(); location.hash = ""; };
 $("snel-nieuw").onclick = typen;
 $("snel-gesprekken").onclick = () => { menu(true); laadLijst().catch(() => {}); };
-$("snel-laatste").onclick = async () => {
-  try {
-    const [laatste] = await api("/api/gesprekken");
-    if (!laatste) { $("snel-melding").textContent = "Er zijn nog geen gesprekken."; return; }
-    location.hash = "";
-    openGesprek(laatste.id);
-  } catch (fout) { $("snel-melding").textContent = fout.message; }
-};
 $("snel-backup").onclick = async () => {
   try {
     const { tijd } = await api("/api/backup", { methode: "POST" });
