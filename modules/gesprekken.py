@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from kern.agenten import rechtzetting, voer_uit, wat_kan_hij
+from kern.agenten import TUSSENDOOR, rechtzetting, voer_uit, wat_kan_hij
 from kern.ai import AIFout
 from kern.paneel import paneel, regel
 
@@ -121,6 +121,7 @@ def start(jarvis) -> None:
                     (gesprek_id,),
                 ).fetchall()
             rijen = [dict(r) for r in rijen]
+            TUSSENDOOR.set(lambda tekst: bezig.wachtrij.put_nowait({"tussendoor": tekst}))
             if gedaan := await voer_uit(jarvis.agenten, rijen, ai):
                 bron, bezig.tekst = gedaan
                 bezig.bewaar = getattr(bezig.tekst, "bewaar", None)

@@ -12,6 +12,7 @@ Het antwoord van een agent komt uit de code en niet uit het AI-model. Zo klopt a
 import inspect
 import logging
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -52,6 +53,16 @@ class MetBeeld(str):
         nieuw = super().__new__(cls, antwoord)
         nieuw.beeld = beeld
         return nieuw
+
+
+# Duurt iets lang, dan kan een agent alvast iets zeggen: meld_tussendoor("Let me look that up.").
+# Het hoort niet bij het antwoord en wordt niet bewaard.
+TUSSENDOOR: ContextVar[Callable[[str], None] | None] = ContextVar("tussendoor", default=None)
+
+
+def meld_tussendoor(tekst: str) -> None:
+    if doe := TUSSENDOOR.get():
+        doe(tekst)
 
 
 async def _wacht(antwoord):
@@ -99,6 +110,8 @@ async def voer_uit(agenten: dict[str, Agent], berichten: list[dict], ai) -> tupl
             bezig = agent.label
             if antwoord := await _wacht(functie.doe(vraag)):
                 return agent.label, antwoord
+    except AIFout:
+        raise
     except Exception as fout:  # een kapotte agent mag nooit doen alsof het gelukt is
         log.exception("Agent %s werkt niet", bezig)
         raise AIFout(f"The {bezig} agent could not do this. Look at the Terminal window, or at Ultron > Show Log in the app.") from fout

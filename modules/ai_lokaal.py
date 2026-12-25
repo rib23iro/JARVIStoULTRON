@@ -62,6 +62,23 @@ class LokaalModel:
             return None
         return naam if naam in keuzes and naam != "no_tool" else None
 
+    async def vat_samen(self, opdracht, tekst, max_tokens=220):
+        """Een korte tekst op basis van een andere tekst, zo nauwkeurig mogelijk. None als het niet lukt."""
+        verzoek = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": opdracht}, {"role": "user", "content": tekst}],
+            "stream": False,
+            "keep_alive": "10m",
+            "options": {"num_ctx": self.context_tokens, "temperature": 0, "num_predict": max_tokens},
+        }
+        try:
+            async with self._http() as http:
+                r = await http.post("/api/chat", json=verzoek, timeout=60)
+                r.raise_for_status()
+                return r.json()["message"]["content"].strip() or None
+        except (httpx2.HTTPError, ValueError, LookupError, TypeError, AttributeError):
+            return None
+
     async def antwoord(self, systeem, berichten):
         # Een klein model vergeet de taal snel. Een herinnering bij de laatste vraag helpt;
         # die wordt alleen meegestuurd en niet bewaard.

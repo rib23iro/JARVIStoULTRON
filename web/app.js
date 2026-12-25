@@ -370,6 +370,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
           $("titel").textContent = deel.gesprek.titel;
           laadLijst().catch(() => {});
         }
+        if (deel.tussendoor && !antwoord) { el.replaceChildren(deel.tussendoor); if (gesproken) Stem.tussendoor(deel.tussendoor); }
         if (deel.beeld) Uitleg.toon(deel.beeld);
         if (deel.bron) el.nextElementSibling.textContent = deel.bron;
         if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; if (gesproken) Stem.stuk(deel.stuk); opmaak(el, antwoord); onderaan(); }

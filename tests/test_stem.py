@@ -138,3 +138,53 @@ def test_infoscherm_openen_vraagt_om_hey(client):
     adres = "/api/stem/luister?wekwoord=1"
     assert client.post(adres, content=b"\0\0" * 100).json()["gewekt"] is False
     assert client.post(adres + "&kort=1", content=b"\0\0" * 100).json()["tekst"] == "tea please"
+
+
+@pytest.mark.parametrize("gehoord, tekst", [
+    ("Ultron, stop.", ""), ("Ultron, stop talking please.", ""), ("Ultron, that's enough", ""), ("Ultron, wait.", ""),
+    ("through trade networks and markets Ultron stop", ""),          # zijn eigen stem ervoor
+    ("grain from Egypt, Ultron, shorter.", "shorter."),
+    ("Ultron, how did they get water?", "how did they get water?"),
+    ("supported agriculture. Ultron, how did they get water?", "how did they get water?"),
+])
+def test_onderbreken_terwijl_hij_praat(client, gehoord, tekst):
+    client.luisteraar.versta = NepLuisteraar(gehoord)
+    r = client.post("/api/stem/luister?wekwoord=1&kort=1&tijdens=1", content=b"\0\0" * 100).json()
+    assert (r["gewekt"], r["tekst"]) == (True, tekst)
+
+
+@pytest.mark.parametrize("gehoord", [
+    "Stop!", "No, stop it, that hurts", "Shorter please", "I asked Ultron something funny", "The food came from trade networks.",
+    "Tell Ultron to stop the music at five",
+])
+def test_praten_met_vrienden_onderbreekt_hem_niet(client, gehoord):
+    client.luisteraar.versta = NepLuisteraar(gehoord)
+    r = client.post("/api/stem/luister?wekwoord=1&kort=1&tijdens=1", content=b"\0\0" * 100).json()
+    assert r == {"tekst": "", "gewekt": False, "afscheid": ""}
+
+
+def test_zijn_eigen_stem_onderbreekt_hem_niet(client):
+    client.spreker.spreek = lambda tekst: b"RIFF"
+    client.post("/api/stem/spreek", json={"tekst": "Farmers were on a quest to obtain food. They grew their own crops."})
+    def tijdens(gehoord):
+        client.luisteraar.versta = NepLuisteraar(gehoord)
+        return client.post("/api/stem/luister?wekwoord=1&kort=1&tijdens=1", content=b"\0\0" * 100).json()
+    assert not tijdens("Ultron, quest to obtain food. They grew their own crops.")["gewekt"]  # zo ging het echt mis
+    assert tijdens("They grew their own crops. Ultron, stop.")["gewekt"]
+    assert tijdens("Ultron, what crops did they grow in Egypt?")["tekst"] == "what crops did they grow in Egypt?"
+
+
+@pytest.mark.parametrize("gehoord, tekst", [
+    ("through the propelling nozzle Ultron tell me about black holes", "tell me about black holes"),
+    ("the nozzle Ultron stop", ""), ("something unclear", ""),
+])
+def test_vraag_na_het_onderbreken(client, gehoord, tekst):
+    client.luisteraar.versta = NepLuisteraar(gehoord)
+    r = client.post("/api/stem/luister?wekwoord=1&kort=1&tijdens=1&gestopt=1", content=b"\0\0" * 100).json()
+    assert (r["gewekt"], r["tekst"]) == (True, tekst)
+
+
+def test_stop_is_geen_afscheid_en_geen_timer(client):
+    assert luister(client, "Ultron, stop listening", True) == {"tekst": "", "gewekt": False, "afscheid": ""}  # zonder hey
+    assert luister(client, "Hey Ultron, stop listening", True)["afscheid"]
+    assert luister(client, "Stop the timer")["tekst"] == "Stop the timer"

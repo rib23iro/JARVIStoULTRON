@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 from fastapi import HTTPException, Request, Response
@@ -33,6 +34,10 @@ AFSCHEID = re.compile(
     r"doei|dag|tot (?:straks|ziens|later|morgen)|welterusten|dat (?:is|was) (?:alles|het)|stop (?:maar )?met luisteren|"
     r"ga (?:maar )?slapen)(?:\W+(?:for now|for today|then|now|thanks|thank you|please|voor nu|voor vandaag|dan|bedankt))*\W*$",
     re.I)
+# "Ultron, stop": hij is dan al stil en wacht op je volgende vraag.
+_STOP = (r"(?:(?:please|ok|okay|no|just)\W+)*(?:stop(?: (?:it|that|talking|speaking|now))?|(?:be )?quiet|silence|shut up|hush|"
+         r"(?:that's |that is )?enough|never ?mind|cancel|wait|hold on|stil|hou op|genoeg|wacht)(?:\W+(?:please|now|stop|thanks|thank you))*")
+STOP = re.compile(rf"^\W*{_STOP}\W*$", re.I)
 TOT_ZIENS = "Very well. I will be here."
 # Dit maakt Whisper soms van geruis. In een open gesprek is dat geen vraag.
 GERUIS = {"you", "thanks for watching", "thank you for watching", "bye-bye for watching", "subtitles by the amara org community"}
@@ -40,6 +45,18 @@ GERUIS = {"you", "thanks for watching", "thank you for watching", "bye-bye for w
 
 def is_geruis(tekst: str) -> bool:
     return not re.search(r"\w", tekst) or re.sub(r"[^\w\s]", "", tekst).strip().lower() in GERUIS
+
+
+def is_echo(gehoord: str, gezegd: str) -> bool:
+    """Hoorde hij zichzelf? Zijn eigen stem lekt soms in de microfoon, en Whisper maakt er dan soms zijn naam bij.
+    Zijn de meeste woorden (of twee stukjes op rij) wat hij net zelf zei, dan was jij het niet."""
+    woorden = lambda t: re.findall(r"[a-z0-9]+", t.lower())
+    wat, zelf = woorden(gehoord), woorden(gezegd)
+    if len(wat) < 3 or not zelf:
+        return False
+    paren = lambda w: set(zip(w, w[1:]))
+    return len(paren(wat) & paren(zelf)) >= max(1, 0.4 * (len(wat) - 1)) or \
+        sum(w in set(zelf) for w in wat) >= 0.75 * len(wat) and len(wat) >= 5
 
 
 class Wekwoord:
@@ -52,11 +69,23 @@ class Wekwoord:
         # Midden in een zin, als je doorpraat zonder pauze: dan telt alleen een duidelijk "hey".
         self._midden = re.compile(rf"^.*\b(?:hey|hé)\W+{naam}", re.I | re.S)
         self._naam = re.compile(rf"^\W*{naam}", re.I)
+        # Terwijl hij praat kan er van alles vóór staan, ook zijn eigen stem. Dan telt de naam midden in een zin
+        # alleen als er meteen een opdracht als "stop" of "shorter" achteraan komt, en verder niets.
+        self._opdracht = re.compile(rf"^.*\b{naam}(?={_STOP}\W*$|(?:make (?:it|that) )?(?:shorter|korter)\W*$)", re.I | re.S)
+        self._ergens = re.compile(rf"^.*\b{naam}", re.I | re.S)
+        self._nieuwe_zin = re.compile(rf"^.*[.!?…]\s+{naam}", re.I | re.S)
 
-    def zoek(self, tekst: str, kort: bool = False) -> tuple[bool, str]:
+    def zoek(self, tekst: str, kort: bool = False, tijdens: bool = False) -> tuple[bool, str]:
         """'Hey Ultron, hoe laat is het?' -> (True, 'hoe laat is het?')"""
         gevonden = self._midden.match(tekst) or self._begin.match(tekst) or (kort and self._naam.match(tekst))
+        if tijdens:
+            gevonden = self._opdracht.match(tekst) or gevonden or self._nieuwe_zin.match(tekst)
         return (True, self.zonder_naam(tekst[gevonden.end():])) if gevonden else (False, "")
+
+    def na_naam(self, tekst: str) -> str:
+        """Alles na de laatste keer zijn naam; alleen als al vaststaat dat je het tegen hem hebt."""
+        gevonden = self._ergens.match(tekst)
+        return self.zonder_naam(tekst[gevonden.end():]) if gevonden else ""
 
     def zonder_naam(self, tekst: str) -> str:
         while gevonden := self._naam.match(tekst):
@@ -178,6 +207,7 @@ def start(jarvis) -> None:
     spreker = Spreker(inst.tekst("stem", "stem"), inst.getal("stem", "tempo"))
     jarvis.stem = (luisteraar, spreker)
     tegelijk = asyncio.Semaphore(2)
+    net_gezegd = deque(maxlen=6)  # zijn laatste zinnen, alleen in het geheugen
 
     def info_paneel():
         delen = [("Listening", luisteraar, "Ready, on your own Mac"), ("Speaking", spreker, spreker.stem)]
@@ -200,7 +230,8 @@ def start(jarvis) -> None:
         return {"klaar": True}
 
     @app.post("/api/stem/luister")
-    async def luister(request: Request, wekwoord: bool = False, kort: bool = False):
+    async def luister(request: Request, wekwoord: bool = False, kort: bool = False,
+                      tijdens: bool = False, gestopt: bool = False):
         if reden := luisteraar.reden():
             raise HTTPException(503, reden)
         geluid = bytearray()
@@ -213,9 +244,15 @@ def start(jarvis) -> None:
         if spreker.hoorde_zichzelf(len(geluid) / 2 / RITME):  # een herinnering is geen vraag
             return {"tekst": "", "gewekt": False, "afscheid": ""}
         tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""
-        gewekt, opdracht = naam_oproep.zoek(tekst, kort)
+        gewekt, opdracht = naam_oproep.zoek(tekst, kort, tijdens)
+        if gestopt:  # hij hoorde zijn naam al en is stil; vóór je vraag staat misschien nog zijn eigen stem
+            gewekt, opdracht = True, opdracht or naam_oproep.na_naam(tekst)
+        elif tijdens and gewekt and is_echo(opdracht, " ".join(net_gezegd)):
+            return {"tekst": "", "gewekt": False, "afscheid": ""}
         if not gewekt and not wekwoord:  # hij verwacht al iets van je: de naam hoeft er niet bij
             opdracht = "" if is_geruis(tekst) else naam_oproep.zonder_naam(tekst)
+        if STOP.match(opdracht):
+            gewekt, opdracht = True, ""  # hetzelfde als alleen zijn naam: hij wacht op je volgende vraag
         # Niet voor Ultron? Dan is opdracht leeg en gaat de tekst nergens heen.
         return {"tekst": opdracht, "gewekt": gewekt, "afscheid": TOT_ZIENS if AFSCHEID.match(opdracht) else ""}
 
@@ -224,6 +261,7 @@ def start(jarvis) -> None:
         tekst = schoon_om_te_spreken(verzoek.tekst)
         if not re.search(r"\w", tekst):
             return Response(status_code=204)
+        net_gezegd.append(tekst)
         async with tegelijk:
             try:
                 geluid = await asyncio.to_thread(spreker.spreek, tekst)

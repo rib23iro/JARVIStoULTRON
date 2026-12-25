@@ -162,3 +162,68 @@ def test_uit_te_zetten(maak_client, wijzig):
     wijzig("uitleg = aan", "uitleg = uit")
     client = maak_client()
     assert "uitleg" not in client.jarvis.agenten
+
+
+class NepRome(NepWiki):
+    """Een onderwerp, plus een artikel dat precies over de vraag gaat."""
+    LANG = {"Roman Empire": "The empire ruled many lands around the Mediterranean Sea for centuries and had many emperors in that time, "
+                            "who lived in the city of Rome.",
+            "Food in ancient Rome": "== Supply ==\nThe Romans imported grain by ship from Egypt and North Africa, and farms around the "
+                                    "city grew vegetables as food for its many markets.\n== References ==\n" + "Food book. " * 30}
+
+    def _antwoord(self, verzoek):
+        p = verzoek.url.params
+        self.gevraagd.append(str(verzoek.url))
+        if verzoek.url.host != "en.wikipedia.org":
+            return httpx2.Response(200, content=b"plaatje", headers={"content-type": "image/jpeg"})
+        pagina = lambda t, i=0: {"title": t, "index": i, "extract": f"{t} is a topic. It is old.",
+                                 "fullurl": "https://en.wikipedia.org/wiki/X", "thumbnail": {"source": self.plaatje}}
+        if "titles" in p and "exintro" not in p:
+            return httpx2.Response(200, json={"query": {"pages": [{"extract": self.LANG[p["titles"]]}]}})
+        if "titles" in p:
+            return httpx2.Response(200, json={"query": {
+                "normalized": [{"from": "Roman Empire", "to": "Roman Empire"}], "pages": [pagina("Roman Empire")]}})
+        return httpx2.Response(200, json={"query": {"pages": [pagina("Food in ancient Rome", 1), pagina("Unrelated", 2)]}})
+
+
+class NepAI:
+    def __init__(self, antwoord):
+        self.antwoord, self.gelezen = antwoord, ""
+
+    async def vat_samen(self, opdracht, tekst, max_tokens=0):
+        self.gelezen = tekst
+        return self.antwoord
+
+
+ROME = "explain to me how the Roman Empire found food."
+
+
+def test_beantwoordt_precies_de_vraag():
+    nep, ai = NepRome(), NepAI("Here is the answer:\n\n1. Grain came by ship. Farms grew vegetables. And then it was cut o")
+    antwoord = vraag(Uitleg(transport=nep.transport, ai=lambda: ai), ROME)
+    assert antwoord == "Grain came by ship. Farms grew vegetables."
+    assert antwoord.beeld["titel"] == "Food in ancient Rome" and "Summary" in antwoord.beeld["onder"]
+    assert "imported grain" in ai.gelezen and "Food book" not in ai.gelezen
+
+
+@pytest.mark.parametrize("ai", [NepAI("NO ANSWER."), NepAI(None)])
+def test_niet_gevonden_zegt_hij_eerlijk(ai):
+    antwoord = vraag(Uitleg(transport=NepRome().transport, ai=lambda: ai), ROME)
+    assert antwoord.startswith("I could not find exactly that") and antwoord.beeld["titel"] == "Roman Empire"
+
+
+def test_algemene_vraag_gebruikt_het_model_niet():
+    ai = NepAI("Should not be used.")
+    antwoord = vraag(Uitleg(transport=NepRome().transport, ai=lambda: ai), "what can you tell me about the Roman Empire?")
+    assert antwoord == "Roman Empire is a topic. It is old." and not ai.gelezen
+
+
+@pytest.mark.parametrize("tekst", ["How is the weather today?", "Why are you called Ultron?"])
+def test_geen_uitlegvraag(tekst):
+    nep = NepWiki()
+    assert vraag(Uitleg(transport=nep.transport), tekst) is None and not nep.gevraagd
+
+
+def test_beurskrach_is_niet_de_beursanimatie():
+    nep = NepWiki(kapot=True)
+    assert vraag(Uitleg(transport=nep.transport), "How did the stock market crash in 1929?") is None and nep.gevraagd

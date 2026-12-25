@@ -20,13 +20,67 @@ const Stem = (() => {
 
   // ---------- Wanneer praat iemand? ----------
   let ruis = 0.003, aanloop, opname, stil, luid, zonderNaam = false;
-  function begin() { aanloop = []; opname = null; stil = 0; luid = 0; }
+  function begin() { tijdens = ""; aanloop = []; opname = null; stil = 0; luid = 0; }
+
+  // ---------- Meeluisteren terwijl hij nadenkt of praat ----------
+  // "Ultron, stop", "Ultron, shorter" of "Ultron, <nieuwe vraag>". Zonder zijn naam gebeurt er niets.
+  let antwoordt = false, mee = null, meeAanloop = [], meeLuid = 0, echo = 0;
+  let tijdens = "";         // deze opname begon terwijl hij nog praatte: "gewekt" of "misschien"
+
+  function vergeetMee() { mee = null; meeAanloop = []; meeLuid = 0; }
+
+  function hoorMee(blok, sterkte) {
+    // Een beetje van zijn eigen stem lekt soms in de microfoon; jij moet daar bovenuit komen.
+    const grens = Math.max(0.008, ruis * 3, praat ? echo * 1.8 : 0);
+    if (praat) echo = echo * 0.985 + sterkte * 0.015;
+    if (!mee) {
+      meeAanloop.push(blok);
+      if (meeAanloop.length > blokken(0.5)) meeAanloop.shift();
+      meeLuid = sterkte > grens ? meeLuid + 1 : 0;
+      if (meeLuid >= 4) mee = { opname: meeAanloop, stil: 0, gevraagd: 0, onderweg: false };
+      return;
+    }
+    mee.opname.push(blok);
+    mee.stil = sterkte > grens ? 0 : mee.stil + 1;
+    if (mee.onderweg) return;
+    const klaar = mee.stil > blokken(0.4), nieuw = mee.opname.length - mee.gevraagd;
+    if (klaar && nieuw <= blokken(0.4)) return vergeetMee();  // alles al nagekeken: niet voor hem
+    if (klaar ? mee.opname.length > blokken(0.8) : nieuw > blokken(1.6)) luisterNaam();
+    else if (klaar) vergeetMee();
+  }
+
+  async function luisterNaam() {
+    const mijn = ronde, dit = mee;
+    dit.onderweg = true;
+    dit.gevraagd = dit.opname.length;
+    let gewekt = false;
+    try {
+      const r = await fetch("/api/stem/luister?wekwoord=1&kort=1&tijdens=1", {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: naarGeluid(dit.opname),
+      });
+      gewekt = r.ok && (await r.json()).gewekt;
+    } catch { /* dan praat hij gewoon door */ }
+    if (mijn !== ronde || dit !== mee) return;
+    dit.onderweg = false;
+    if (gewekt) {
+      onderbreek();           // meteen stil; daarna je zin rustig afmaken
+      opname = dit.opname;
+      stil = dit.stil;
+      zonderNaam = false;
+      tijdens = "gewekt";
+      stand("Listening…", "luistert");
+    } else if (dit.opname.length > blokken(4)) {  // hij hoeft alleen het laatste stukje te onthouden
+      dit.opname = dit.opname.slice(-blokken(2));
+      dit.gevraagd = Math.max(0, dit.opname.length - (dit.stil ? 0 : blokken(0.4)));
+    }
+  }
 
   function hoor(blok) {
-    if (modus === "uit" || doof) return;
+    if (modus === "uit" || (doof && !antwoordt)) return;
     let som = 0;
     for (const m of blok) som += m * m;
     const sterkte = Math.sqrt(som / blok.length);
+    if (doof) return hoorMee(blok, sterkte);
     const grens = Math.max(0.008, ruis * 3);
     if (magVrij()) document.documentElement.style.setProperty("--geluid", Math.min(1, sterkte * 9).toFixed(2));
     if (!opname) {
@@ -54,22 +108,26 @@ const Stem = (() => {
   const magVrij = () => modus === "gesprek" && (!altijdNaam || Date.now() < vrijTot);
 
   function klaar() {
-    const stukken = opname;
+    const stukken = opname, onderbroken = tijdens;
     begin();
     if (!stukken || stukken.length < blokken(0.6)) return;
+    verwerk(naarGeluid(stukken), onderbroken);
+  }
+
+  function naarGeluid(stukken) {
     const geluid = new Int16Array(stukken.length * 512);
     stukken.forEach((blok, i) => blok.forEach((m, j) => {
       geluid[i * 512 + j] = Math.max(-1, Math.min(1, m)) * 32767;
     }));
-    verwerk(geluid);
+    return geluid;
   }
 
-  async function verwerk(geluid) {
+  async function verwerk(geluid, onderbroken = "") {
     const mijn = ronde;
     const wacht = modus === "wacht", metNaam = !zonderNaam;
     doof = true;
     try {
-      const r = await fetch(`/api/stem/luister${metNaam ? `?wekwoord=1${wacht ? "" : "&kort=1"}` : ""}`, {
+      const r = await fetch(`/api/stem/luister${metNaam ? `?wekwoord=1${wacht ? "" : "&kort=1"}${onderbroken ? "&tijdens=1" : ""}${onderbroken === "gewekt" ? "&gestopt=1" : ""}` : ""}`, {
         method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: geluid,
       });
       const uitkomst = await r.json();
@@ -91,8 +149,11 @@ const Stem = (() => {
       if (mijn !== ronde) return;
       probleem = fout instanceof TypeError ? "No connection to Ultron. Is it running?" : fout.message;
     }
+    const nogBezig = mee;   // je begon te praten net voor hij klaar was: neem dat mee, anders mist hij de helft
     begin();
+    vergeetMee();
     doof = false;
+    if (nogBezig && modus === "gesprek") { opname = nogBezig.opname; stil = nogBezig.stil; zonderNaam = false; tijdens = "misschien"; }
     toonStand();
   }
 
@@ -124,6 +185,8 @@ const Stem = (() => {
 
   async function beantwoord(nieuweVraag) {
     const mijn = ronde;
+    vergeetMee();
+    antwoordt = true;
     toonGesprek(nieuweVraag, "");
     stand("Thinking…", "denkt");
     while (bezig) {  // het vorige antwoord wordt nog afgerond
@@ -140,6 +203,14 @@ const Stem = (() => {
     tekst = "";
     if (mislukt) toonGesprek(vraagtekst, [antwoord, mislukt].filter(Boolean).join("\n"));
     await uitgepraat(mijn);
+    if (mijn === ronde) antwoordt = false;
+  }
+
+  // Iets dat hij alvast zegt terwijl hij nog zoekt. Het hoort niet bij het antwoord.
+  function tussendoor(zin) {
+    if (antwoordRonde !== ronde) return;
+    toonGesprek(vraagtekst, zin);
+    zegZin(zin);
   }
 
   async function zeg(zin) {
@@ -182,7 +253,7 @@ const Stem = (() => {
       const geluid = await ophalen;
       if (!geluid || mijn !== ronde) return;
       praat = true;
-      stand("Ultron is speaking", "spreekt");
+      stand(antwoordt ? "Say \"Ultron, stop\" to interrupt" : "Ultron is speaking", "spreekt");
       Uitleg.zegt(zin);  // het scherm wijst de stap aan die hij nu vertelt
       await new Promise((af) => {
         speelt = ctx.createBufferSource();
@@ -214,7 +285,8 @@ const Stem = (() => {
     ronde++;
     if (speelt) speelt.stop();
     if (bezig) $("stop").click();
-    praat = false;
+    praat = antwoordt = false;
+    vergeetMee();
     laatst = Date.now();
     begin();
     doof = false;
@@ -244,7 +316,8 @@ const Stem = (() => {
     modus = "uit";
     probleem = reden;
     vrijTot = 0;
-    doof = praat = overgenomen = false;
+    doof = praat = antwoordt = overgenomen = false;
+    vergeetMee();
     if (speelt) speelt.stop();
     stroom?.getTracks().forEach((t) => t.stop());
     bron?.disconnect();
@@ -341,6 +414,7 @@ const Stem = (() => {
 
   return {
     stuk,
+    tussendoor,
     uit,
     start: () => { if (modus === "uit" && !uitgezet()) aan(); },
     ring: () => (praat ? "spreekt" : modus === "gesprek" && doof ? "denkt" : magVrij() ? "luistert" : "rust"),

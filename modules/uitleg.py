@@ -1,12 +1,14 @@
 """Uitleg met beeld: "Explain how the stock market works". Ultron vertelt het en toont het op een eigen scherm.
 
 Een paar onderwerpen hebben een eigen animatie met een vaste, nagekeken tekst. Al het andere komt
-letterlijk uit Wikipedia (gratis, geen account). Het AI-model verzint hier niets.
+uit Wikipedia (gratis, geen account): "Tell me about X" letterlijk, en bij een echte vraag ("How did X ...")
+vat het gratis AI-model de stukken samen die erbij passen. Dat staat dan ook op het scherm.
 Uit te zetten: uitleg = uit onder [modules]; alleen Wikipedia: wikipedia = uit onder [uitleg].
 """
 
 import asyncio
 import logging
+import math
 import re
 from collections import OrderedDict
 from urllib.parse import urlsplit
@@ -14,7 +16,7 @@ from urllib.parse import urlsplit
 import httpx2
 from fastapi import HTTPException, Response
 
-from kern.agenten import Agent, MetBeeld
+from kern.agenten import Agent, MetBeeld, meld_tussendoor
 
 log = logging.getLogger("jarvis")
 
@@ -32,10 +34,14 @@ VRAAG = re.compile(
     r"|(?:give me )?(?:some )?(?:more )?information (?:about|on)"
     r"|i (?:want|would like) to (?:know|learn)(?: more)? about"
     r"|leg (?:me |mij )?(?:eens )?uit"
-    r"|(?=how (?:does|do|did|is|are) )"
+    r"|what (?:can|could) you tell (?:me|us) about|what do you know about"
+    r"|(?:do|can|could) you (?:know|explain)(?: to me)?(?: about)?"
+    r"|(?=(?:how|why) (?:does|do|did|is|are|was|were|can) )|(?=what (?:causes?|caused|happens?|happened) )"
     r")\s*(?P<rest>.+)$", re.I | re.S)
 # Gaat het over jezelf of over iets van eerder, dan is het een gewoon gesprek.
-EIGEN = re.compile(r"\b(?:i|me|my|mine|we|our|you|your|yourself|this|that|these|those|it|them|again)\b", re.I)
+EIGEN = re.compile(r"\b(?:i|me|my|mine|we|our|you|your|yourself|this|that|these|those|it|them|again|"
+                   r"weather|today|tonight|tomorrow|yesterday)\b", re.I)
+SPECIFIEK = re.compile(r"\b(?:how|why|what (?:causes?|caused|happens?|happened))\b", re.I)
 AARDE = re.compile(r"(?=.*\bearth\b)(?=.*\b(?:sun|orbit\w*|rotat\w*|spin\w*|revolv\w*)\b)", re.I)
 BEURS = re.compile(r"\b(?:stock ?markets?|stock exchanges?|share market|(?:stocks|shares) work)\b", re.I)
 
@@ -47,8 +53,8 @@ def onderwerp(vraag: str) -> str | None:
         return None
     rest = gevonden["rest"].strip(" .?!")
     rest = re.sub(r"(?: to me| for me|,? please)+$", "", rest, flags=re.I)
-    rest = re.sub(r"^(?:how|what|why) (?:(?:does|do|did|is|are) )?", "", rest, flags=re.I)
-    rest = re.sub(r"^(?:causes?|makes?|happens?(?: (?:when|if|to|during|in|inside))?) ", "", rest, flags=re.I)
+    rest = re.sub(r"^(?:how|what|why) (?:(?:does|do|did|is|are|was|were|can) )?", "", rest, flags=re.I)
+    rest = re.sub(r"^(?:caused?|causes|makes?|happen(?:s|ed)?(?: (?:when|if|to|during|in|inside))?) ", "", rest, flags=re.I)
     rest = re.sub(r"\b(?:the|a|an)\b", "", rest, flags=re.I)
     rest = re.sub(r"\s+(?:works?|is|are)$", "", " ".join(rest.split()), flags=re.I)
     return rest or None
@@ -129,6 +135,55 @@ def titels(gezocht: str) -> list[str]:
     return uit
 
 
+# Woorden die niets zeggen over waar een stuk tekst over gaat.
+LEEG = set("the and how why what when does did are was were can could you tell know explain about its their they them "
+           "that this with from into for get gets got find finds found make makes made show please really actually "
+           "ultron cause causes caused happen happens happened work works".split())
+
+
+def stammen(tekst: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[a-z0-9]{3,}", tekst.lower()) if w not in LEEG}
+
+
+def beste_stukken(vraag: str, stukken: list[tuple[str, str]], gewoon: set[str], tekens: int = 4500):
+    """De alinea's die het best bij de vraag passen. Zeldzame woorden tellen zwaarder; woorden uit het
+    onderwerp zelf (gewoon) staan overal en tellen nauwelijks. Leeg als het echte vraagwoord nergens staat."""
+    gevraagd = stammen(vraag)
+    per_stuk = [(titel, tekst, stammen(tekst), stammen(titel)) for titel, tekst in stukken]
+    gewicht = {w: math.log(1 + len(stukken) / (1 + sum(w in s for _, _, s, _ in per_stuk))) * (0.3 if w in gewoon else 1)
+               for w in gevraagd}
+    punten = [(sum(gewicht[w] for w in gevraagd & s) + sum(0.7 * gewicht[w] for w in gevraagd & t), -i)
+              for i, (_, _, s, t) in enumerate(per_stuk)]
+    eigen = gevraagd - gewoon
+    if eigen and not any(eigen & (s | t) for _, _, s, t in per_stuk):
+        return []
+    uit, lengte = [], 0
+    for score, i in sorted(punten, reverse=True):
+        titel, tekst, _, _ = per_stuk[-i]
+        if score <= 0 or lengte > tekens - 300 or len(uit) == 6:
+            break
+        uit.append((titel, tekst[:1000]))
+        lengte += len(uit[-1][1])
+    return uit
+
+
+OPDRACHT = (
+    "Answer the user's question using only the given text from Wikipedia. Start directly with the answer and stay on "
+    "exactly what is asked. Use 3 or 4 short, clear sentences without lists or headings. Use plain words, because it is read aloud. "
+    "If the text does not answer the question, reply only: NO ANSWER"
+)
+
+
+def schoon_antwoord(tekst: str | None) -> list[str]:
+    if not tekst or "NO ANSWER" in tekst.upper():
+        return []
+    regels = [re.sub(r"^\W*(?:\d+[.)]\s+)?", "", r) for r in tekst.replace("*", "").split("\n")]
+    regels = [r for r in regels if r and not re.match(r"(?:here (?:are|is)|sure|based on)\b.*:$", r, re.I)]
+    tekst = re.sub(r"^(?:according to|based on) the (?:given |provided )?(?:wikipedia )?text(?: from wikipedia)?,? ", "", " ".join(regels), flags=re.I)
+    delen = zinnen(tekst[:1].upper() + tekst[1:])
+    return [z for z in delen if z[-1] in ".!?"][:5]  # een afgebroken laatste zin valt weg
+
+
 def _past(gezocht: str, titel: str) -> bool:
     """Wikipedia geeft altijd wel iets terug. Deelt de titel geen woord met de vraag, dan liever niets."""
     stam = lambda t: {w[:5] for w in re.findall(r"[a-z0-9]{3,}", t.lower())}
@@ -136,12 +191,13 @@ def _past(gezocht: str, titel: str) -> bool:
 
 
 class Uitleg:
-    def __init__(self, wikipedia: bool = True, contact: str = "", transport=None):
+    def __init__(self, wikipedia: bool = True, contact: str = "", transport=None, ai=lambda: None):
         self.wikipedia = wikipedia
         # Wikipedia weigert zoekopdrachten van programma's die niet zeggen wie je kunt bereiken.
         # Wat er staat kiest de eigenaar zelf (WIKIPEDIA_CONTACT in .env); leeg = niets persoonlijks meesturen.
         naam = f"Ultron/1.0 ({contact}) httpx2" if contact else "Ultron/1.0 (private single-user assistant) httpx2"
         self.plaatjes: OrderedDict[int, tuple[bytes, str]] = OrderedDict()  # alleen in het geheugen
+        self._ai = ai  # geeft het gratis model, of None
         self._nummer = 0
         self.wacht = 1.0
         self._http = lambda: httpx2.AsyncClient(
@@ -153,21 +209,31 @@ class Uitleg:
         if not gezocht:
             return None
         for scene, herken in (("aarde", AARDE), ("beurs", BEURS)):
-            if herken.search(gezocht) or herken.search(vraag):
+            gevonden = herken.search(gezocht) or herken.search(vraag)
+            # 'how did the stock market crash in 1929' vraagt iets anders dan de animatie vertelt
+            if gevonden and (scene != "beurs" or not stammen(BEURS.sub("", gezocht)) - {"stock", "share"}):
                 eigen = EIGEN_ONDERWERPEN[scene]
                 return MetBeeld(" ".join(s["tekst"] for s in eigen["stappen"]), {"scene": scene, **eigen})
         if not self.wikipedia or EIGEN.search(gezocht) or len(gezocht.split()) > 10:
             return None
-        return await self._zoek(gezocht)
+        return await self._zoek(vraag, gezocht)
 
-    async def _zoek(self, gezocht):
+    async def _zoek(self, vraag, gezocht):
         """None als het niet lukt: dan antwoordt het AI-model gewoon."""
         try:
             async with self._http() as http:
                 pagina = await self._artikel(http, gezocht)
                 if pagina is None:
                     return None
-                titel, delen = pagina["title"], zinnen(pagina["extract"])
+                titel, delen, onder, vooraf = pagina["title"], zinnen(pagina["extract"]), "From Wikipedia", ""
+                bekend = stammen(titel) | stammen(pagina.get("gevraagd", ""))
+                if SPECIFIEK.search(vraag) or stammen(gezocht) - bekend:
+                    meld_tussendoor("Let me look that up.")
+                    if gevonden := await self._beantwoord(http, vraag, gezocht, pagina, bekend):
+                        pagina, delen = gevonden
+                        titel, onder = pagina["title"], "Summary of Wikipedia by your local AI model"
+                    else:
+                        vooraf = "I could not find exactly that, so here is the general story. "
                 plaatje = await self._plaatje(http, pagina.get("thumbnail", {}).get("source", ""))
         except (httpx2.HTTPError, ValueError, LookupError, TypeError, AttributeError) as fout:
             log.warning("Wikipedia niet bereikt (%s)", type(fout).__name__)
@@ -185,11 +251,46 @@ class Uitleg:
         if omschrijving := pagina.get("description"):
             feiten.insert(1, ("In short", omschrijving))
         beeld = {
-            "scene": "wiki", "titel": titel, "onder": "From Wikipedia",
+            "scene": "wiki", "titel": titel, "onder": onder,
             "stappen": stappen, "feiten": _feiten(*feiten), "plaatje": plaatje,
             "bron": {"naam": "Read the article on Wikipedia", "url": pagina.get("fullurl", "")},
         }
-        return MetBeeld(" ".join(s["tekst"] for s in stappen if s.get("voorlezen")), beeld)
+        if onder != "From Wikipedia":
+            beeld["feiten"] += _feiten(("Good to know", "A summary can contain mistakes. The article is the source."))
+        return MetBeeld(vooraf + " ".join(s["tekst"] for s in stappen if s.get("voorlezen")), beeld)
+
+    async def _beantwoord(self, http, vraag, gezocht, pagina, bekend):
+        """(artikel, zinnen) met een antwoord op precies deze vraag, of None."""
+        ai = self._ai()
+        if not hasattr(ai, "vat_samen"):
+            return None
+        kern = " ".join(w for w in gezocht.split() if stammen(w)) or gezocht
+        gevonden = {pagina["title"]: pagina}
+        for p in sorted((await self._vraag(http, generator="search", gsrsearch=kern, gsrlimit="3")).get("pages", []),
+                        key=lambda p: p.get("index", 0)):
+            if _past(gezocht, p["title"]):
+                gevonden.setdefault(p["title"], p)
+        stukken = []
+        for titel in list(gevonden)[:3]:  # één voor één, zoals Wikipedia vraagt
+            r = await http.get(WIKI, params={"action": "query", "format": "json", "formatversion": "2",
+                                             "titles": titel, "prop": "extracts", "explaintext": "1"})
+            r.raise_for_status()
+            tekst = r.json()["query"]["pages"][0].get("extract", "")
+            tekst = re.split(r"\n==+ (?:See also|References|Notes|Further reading|External links|Bibliography)\b", tekst)[0]
+            stukken += [(titel, a.strip()) for a in tekst.split("\n") if len(a) > 120]
+        beste = beste_stukken(vraag, stukken, bekend)
+        if not beste:
+            return None
+        delen = schoon_antwoord(await ai.vat_samen(
+            OPDRACHT, "\n\n".join(f"[{t}] {a}" for t, a in beste) + f"\n\nQuestion: {vraag}"))
+        if not delen:
+            return None
+        # Als bron: het artikel over precies dit deel ('Food in ancient Rome'), anders dat over het onderwerp zelf.
+        eigen, bronnen = stammen(vraag) - bekend, [t for t, _ in beste]
+        bron = next((t for t in bronnen if stammen(t) & eigen), pagina["title"] if pagina["title"] in bronnen else bronnen[0])
+        artikel = gevonden[bron]
+        artikel.setdefault("thumbnail", pagina.get("thumbnail", {}))
+        return artikel, delen
 
     async def _vraag(self, http, **wat) -> dict:
         r = await http.get(WIKI, params={
@@ -211,10 +312,11 @@ class Uitleg:
             naar = {x["from"]: x["to"] for soort in ("normalized", "redirects") for x in antwoord.get(soort, [])}
             paginas = {p["title"]: p for p in antwoord.get("pages", [])}
             for naam in namen:
+                gevraagd = naam
                 for _ in range(3):  # hoofdletter goedzetten, dan hooguit een paar doorverwijzingen
                     naam = naar.get(naam, naam)
                 if naam in paginas and goed(paginas[naam]):
-                    return paginas[naam]
+                    return {**paginas[naam], "gevraagd": gevraagd}
         for poging in range(3):  # zoeken geeft soms zomaar een leeg antwoord
             if poging:
                 await asyncio.sleep(self.wacht)
@@ -247,7 +349,8 @@ class Uitleg:
 
 
 def start(jarvis) -> None:
-    uitleg = Uitleg(jarvis.instellingen.aan("uitleg", "wikipedia"), jarvis.instellingen.geheim("WIKIPEDIA_CONTACT"))
+    uitleg = Uitleg(jarvis.instellingen.aan("uitleg", "wikipedia"), jarvis.instellingen.geheim("WIKIPEDIA_CONTACT"),
+                    ai=lambda: jarvis.ai.get("ai_lokaal"))  # nooit het betaalde model
     jarvis.agenten["uitleg"] = Agent(
         label="Explainer",
         kan="Explain a topic with a visual on screen, such as 'Explain how the stock market works'.",
