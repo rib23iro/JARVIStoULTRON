@@ -63,6 +63,15 @@ const Uitleg = (() => {
     if (!loop) loop = requestAnimationFrame(stap);
   }
 
+  // Het korte antwoord komt onder het beeld; het beeld zelf blijft staan.
+  function kort(tekst) {
+    if (!beeld) return;
+    zetPauze(false);
+    gesproken = performance.now();
+    sinds = -STAP_DUUR;
+    vak("uitleg-nu").textContent = tekst;
+  }
+
   function dicht() {
     beeld = null;
     vak("uitleg").hidden = true;
@@ -301,5 +310,5 @@ const Uitleg = (() => {
   vak("uitleg-pauze").onclick = () => zetPauze(!pauze);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && beeld) vak("uitleg-dicht").click(); });
 
-  return { toon, dicht, zegt };
+  return { toon, kort, dicht, zegt };
 })();

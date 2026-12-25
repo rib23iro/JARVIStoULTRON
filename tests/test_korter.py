@@ -41,6 +41,7 @@ def vraag(maak_client):
     def _vraag(tekst, gesprek=None):
         r = client.post("/api/berichten", json={"ai": "ai_lokaal", "tekst": tekst, "gesprek_id": gesprek})
         delen = [json.loads(x) for x in r.text.splitlines()]
+        client.houd = any(d.get("houd_beeld") for d in delen)
         return delen[0]["gesprek"]["id"], "".join(d.get("stuk", "") for d in delen)
 
     return client, _vraag
@@ -51,6 +52,9 @@ def test_maakt_het_vorige_antwoord_korter(vraag):
     gesprek, _ = stel("Good evening")
     assert stel("Shorter", gesprek)[1] == "Short answer."
     assert client.gekregen == ["A long answer about Rome."]
+    assert client.houd  # het beeld blijft open
+    stel("And in Egypt?", gesprek)
+    assert not client.houd
 
 
 def test_niets_om_in_te_korten(vraag):

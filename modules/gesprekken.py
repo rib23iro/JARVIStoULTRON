@@ -127,7 +127,8 @@ def start(jarvis) -> None:
                 bezig.bewaar = getattr(bezig.tekst, "bewaar", None)
                 if beeld := getattr(bezig.tekst, "beeld", None):
                     bezig.wachtrij.put_nowait({"beeld": beeld})  # vóór de tekst: eerst het scherm, dan praten
-                bezig.wachtrij.put_nowait({"bron": bron, "stuk": bezig.tekst})
+                bezig.wachtrij.put_nowait({"bron": bron, "stuk": bezig.tekst,
+                                              **({"houd_beeld": True} if hasattr(bezig.tekst, "houd_beeld") else {})})
                 return
             berichten = kies_geschiedenis(rijen, ai.geschiedenis_tekens)
             async for stuk in ai.antwoord(systeemtekst(inst, gesproken, jarvis.agenten), berichten):

@@ -5,7 +5,7 @@ Werkt ook terwijl hij praat: zijn naam horen is genoeg om hem stil te krijgen (z
 
 import re
 
-from kern.agenten import Agent
+from kern.agenten import Agent, HoudBeeld
 from kern.ai import AIFout
 
 KORTER = re.compile(
@@ -34,7 +34,7 @@ def start(jarvis) -> None:
         kort = await ai.vat_samen(OPDRACHT, vorige[:3000], 80) if ai else None
         if not kort:
             raise AIFout("I could not shorten that. Is the Ollama app running?")
-        return kort
+        return HoudBeeld(kort)
 
     jarvis.agenten["korter"] = Agent(
         label="Shorter",

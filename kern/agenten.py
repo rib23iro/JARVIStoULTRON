@@ -46,6 +46,11 @@ class NietBewaren(str):
         return nieuw
 
 
+class HoudBeeld(str):
+    """Een antwoord dat hoort bij de uitleg die al op het scherm staat: die blijft open."""
+    houd_beeld = True
+
+
 class MetBeeld(str):
     """Een antwoord met een uitleg op het scherm. `beeld` gaat naar de pagina en wordt niet bewaard."""
 

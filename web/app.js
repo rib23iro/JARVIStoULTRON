@@ -345,7 +345,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
   const mijn = beurt;
   const ai = $("ai").value;
   zetBezig(true);
-  Uitleg.dicht();
+  let beeld = false;
   let antwoord = "", probleem = "", klaar = false, begonnen = false, el = null;
   if (!opnieuw) voegToe("user", tekst, ai);
   el = voegToe("assistant", "", ai);
@@ -371,7 +371,9 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
           laadLijst().catch(() => {});
         }
         if (deel.tussendoor && !antwoord) { el.replaceChildren(deel.tussendoor); if (gesproken) Stem.tussendoor(deel.tussendoor); }
-        if (deel.beeld) Uitleg.toon(deel.beeld);
+        if (deel.beeld) { beeld = true; Uitleg.toon(deel.beeld); }
+        // Een ander onderwerp zonder beeld sluit het scherm. Een korter antwoord hoort bij het beeld dat er al staat.
+        else if (deel.stuk && !antwoord && !beeld) { if (deel.houd_beeld) Uitleg.kort(deel.stuk); else Uitleg.dicht(); }
         if (deel.bron) el.nextElementSibling.textContent = deel.bron;
         if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; if (gesproken) Stem.stuk(deel.stuk); opmaak(el, antwoord); onderaan(); }
         if (deel.fout) probleem = deel.fout;
