@@ -1,13 +1,13 @@
 "use strict";
-// Praten met Jarvis. Geluid gaat alleen naar je eigen Jarvis-server en wordt nergens bewaard.
+// Praten met Ultron. Geluid gaat alleen naar je eigen Ultron-server en wordt nergens bewaard.
 
 const Stem = (() => {
   const PER_SECONDE = 16000 / 512;               // blokjes geluid per seconde
   const blokken = (s) => Math.round(s * PER_SECONDE);
   let ctx = null, stroom = null, bron = null, knooppunt = null;
-  let modus = "uit";        // "uit", "knop" (één vraag) of "wek" (wacht op Hey Jarvis)
+  let modus = "uit";        // "uit", "knop" (één vraag) of "wek" (wacht op Hey Ultron)
   let doof = false;         // tijdens nadenken en praten luistert hij niet, ook niet naar zichzelf
-  let aandacht = 0;         // zolang dit loopt is "Hey Jarvis" niet nodig
+  let aandacht = 0;         // zolang dit loopt is "Hey Ultron" niet nodig
   let vervolg = 6;
   let ronde = 0;            // verandert bij stoppen; oud werk wordt dan genegeerd
 
@@ -172,7 +172,7 @@ const Stem = (() => {
     $("wek").setAttribute("aria-pressed", modus === "wek");
     if (modus === "uit") stand("", bezig ? "denkt" : "rust");
     else if (modus === "knop" || aandacht) stand("Ik luister…", "luistert");
-    else stand("Zeg \"Hey Jarvis\"", "rust");
+    else stand("Zeg \"Hey Ultron\"", "rust");
   }
 
   function laatMicrofoonLos() {
@@ -228,13 +228,13 @@ const Stem = (() => {
       if (mijn !== ronde) return;
       uit();
       zeg({
-        NotAllowedError: "Jarvis mag de microfoon nog niet gebruiken. Geef je browser toestemming en probeer het opnieuw.",
+        NotAllowedError: "Ultron mag de microfoon nog niet gebruiken. Geef je browser toestemming en probeer het opnieuw.",
         NotFoundError: "Er is geen microfoon gevonden.",
       }[fout.name] || fout.message);
     }
   }
 
-  // Ring of microfoonknop: praten, zin afronden, of Jarvis onderbreken.
+  // Ring of microfoonknop: praten, zin afronden, of Ultron onderbreken.
   function druk() {
     if (praat || (modus !== "uit" && doof)) {
       const wek = modus === "wek";

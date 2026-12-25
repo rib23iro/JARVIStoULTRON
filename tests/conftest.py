@@ -33,7 +33,7 @@ WACHTWOORD = "proef-wachtwoord"  # bestaat alleen in de tests
 
 @pytest.fixture
 def maak_client(basismap):
-    """Start een proef-Jarvis. Roep wijzig() aan vóór maak_client()."""
+    """Start een proef-Ultron. Roep wijzig() aan vóór maak_client()."""
     from fastapi.testclient import TestClient
 
     from kern.jarvis import bouw

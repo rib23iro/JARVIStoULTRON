@@ -1,4 +1,4 @@
-"""Stelt het Jarvis-wachtwoord in of wijzigt het. Alle apparaten worden dan uitgelogd."""
+"""Stelt het Ultron-wachtwoord in of wijzigt het. Alle apparaten worden dan uitgelogd."""
 
 import getpass
 import sys
@@ -11,7 +11,7 @@ def main() -> None:
     login = bouw(Path(__file__).resolve().parent).login
     if "--alleen-eerste-keer" in sys.argv and login.heeft_wachtwoord():
         return
-    print("\nKies een wachtwoord voor Jarvis (minstens 10 tekens).")
+    print("\nKies een wachtwoord voor Ultron (minstens 10 tekens).")
     print("Tijdens het typen zie je niets verschijnen. Dat hoort zo.\n")
     while True:
         een = getpass.getpass("Nieuw wachtwoord: ")

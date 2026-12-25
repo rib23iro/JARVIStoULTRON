@@ -1,4 +1,4 @@
-"""Zet Jarvis in elkaar: laadt de vaste onderdelen en de modules die aan staan."""
+"""Zet Ultron in elkaar: laadt de vaste onderdelen en de modules die aan staan."""
 
 import importlib
 import logging
@@ -10,7 +10,7 @@ from kern.instellingen import Instellingen
 
 log = logging.getLogger("jarvis")
 
-# Zonder deze onderdelen kan Jarvis niet (veilig) werken. Daarom niet uit te zetten.
+# Zonder deze onderdelen kan Ultron niet (veilig) werken. Daarom niet uit te zetten.
 VASTE_ONDERDELEN = ["opslag", "login", "gesprekken", "webpagina"]
 
 

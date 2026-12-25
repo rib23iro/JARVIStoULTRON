@@ -1,5 +1,5 @@
 "use strict";
-// De webpagina van Jarvis. Gegevens en sleutels blijven op de server.
+// De webpagina van Ultron. Gegevens en sleutels blijven op de server.
 
 const $ = (id) => document.getElementById(id);
 let status = { ai: [], standaard: "", modules: [], modulefouten: {} };
@@ -17,7 +17,7 @@ async function api(pad, opties = {}) {
       body: opties.data ? JSON.stringify(opties.data) : undefined,
     });
   } catch {
-    throw new Error("Geen verbinding met Jarvis. Staat je Mac aan en is Jarvis gestart?");
+    throw new Error("Geen verbinding met Ultron. Staat je Mac aan en is Ultron gestart?");
   }
   if (!r.ok) {
     const fout = await r.json().catch(() => ({}));
@@ -248,7 +248,7 @@ async function volg(id, mijn, g) {
 function denkt(el) {
   const s = document.createElement("span");
   s.className = "denkt";
-  s.textContent = "Jarvis denkt na…";
+  s.textContent = "Ultron denkt na…";
   el.replaceChildren(s);
 }
 

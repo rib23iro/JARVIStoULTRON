@@ -1,4 +1,4 @@
-"""Login: één wachtwoord voor Jarvis. Dit onderdeel is met opzet niet uit te zetten.
+"""Login: één wachtwoord voor Ultron. Dit onderdeel is met opzet niet uit te zetten.
 
 - Het wachtwoord zelf wordt nergens bewaard, alleen een onomkeerbare afdruk (scrypt).
 - Alles onder /api/ is dicht zonder login, behalve de adressen in OPENBAAR.

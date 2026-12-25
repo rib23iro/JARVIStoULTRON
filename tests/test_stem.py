@@ -2,25 +2,27 @@
 
 import pytest
 
-from modules.stem import schoon_gehoord, schoon_om_te_spreken, zoek_wekwoord
+from modules.stem import maak_wekwoord, schoon_gehoord, schoon_om_te_spreken, zoek_wekwoord
+
+WEKWOORD = maak_wekwoord(["Ultron", "Altron"])
 
 
 @pytest.mark.parametrize("gehoord, opdracht", [
-    ("Hey Jarvis, what time is it?", "what time is it?"),
-    ("hey, Jarvis. Hoe laat is het?", "Hoe laat is het?"),
-    ("Jarvis tell me a joke", "tell me a joke"),
-    ("Hey Jarvis.", ""),
-    ("Hey Jorfis, wat nu?", "wat nu?"),
+    ("Hey Ultron, what time is it?", "what time is it?"),
+    ("hey, Ultron. Hoe laat is het?", "Hoe laat is het?"),
+    ("Ultron tell me a joke", "tell me a joke"),
+    ("Hey Ultron.", ""),
+    ("Hey Altron, wat nu?", "wat nu?"),
 ])
 def test_wekwoord(gehoord, opdracht):
-    assert zoek_wekwoord(gehoord) == (True, opdracht)
+    assert zoek_wekwoord(gehoord, WEKWOORD) == (True, opdracht)
 
 
 @pytest.mark.parametrize("gehoord", [
-    "The service was great", "Hey Travis, how are you?", "I was talking about Jarvis yesterday", "", "Jarvisson",
+    "The service was great", "Hey Alton, how are you?", "Hey, all done?", "I was talking about Ultron yesterday", "", "Ultronisch",
 ])
-def test_niet_voor_jarvis(gehoord):
-    assert zoek_wekwoord(gehoord) == (False, "")
+def test_niet_voor_ultron(gehoord):
+    assert zoek_wekwoord(gehoord, WEKWOORD) == (False, "")
 
 
 def test_schoonmaken():
@@ -47,14 +49,14 @@ def client(maak_client):
 
 
 def test_luisteren(client):
-    client.luisteraar.versta = NepLuisteraar("Hey Jarvis, tea please")
+    client.luisteraar.versta = NepLuisteraar("Hey Ultron, tea please")
     r = client.post("/api/stem/luister", content=b"\0\0" * 100).json()
-    assert r == {"tekst": "Hey Jarvis, tea please", "gewekt": True}
+    assert r == {"tekst": "Hey Ultron, tea please", "gewekt": True}
     r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100).json()
     assert r == {"tekst": "tea please", "gewekt": True}
 
 
-def test_wat_niet_voor_jarvis_is_wordt_vergeten(client):
+def test_wat_niet_voor_ultron_is_wordt_vergeten(client):
     client.luisteraar.versta = NepLuisteraar("my secret plans")
     r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100)
     assert r.json() == {"tekst": "", "gewekt": False}

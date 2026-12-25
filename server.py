@@ -1,4 +1,4 @@
-"""Start Jarvis. Gewoon gebruik: dubbelklik op start.command."""
+"""Start Ultron. Gewoon gebruik: dubbelklik op start.command."""
 
 import ipaddress
 import logging
@@ -22,7 +22,7 @@ def veilig_adres(adres: str) -> str:
     except ValueError:
         pass
     raise InstellingFout(
-        f"Het serveradres '{adres}' is geweigerd: Jarvis luistert alleen op 127.0.0.1. "
+        f"Het serveradres '{adres}' is geweigerd: Ultron luistert alleen op 127.0.0.1. "
         "Gebruik Tailscale Serve voor toegang vanaf je telefoon."
     )
 
@@ -35,13 +35,13 @@ def main() -> None:
         adres = veilig_adres(jarvis.instellingen.tekst("server", "adres"))
         poort = jarvis.instellingen.getal("server", "poort")
     except (InstellingFout, RuntimeError) as fout:
-        sys.exit(f"\nJarvis kan niet starten: {fout}\n")
+        sys.exit(f"\nUltron kan niet starten: {fout}\n")
     if not jarvis.login.heeft_wachtwoord():
-        sys.exit("\nStel eerst een wachtwoord in: start Jarvis met start.command.\n")
+        sys.exit("\nStel eerst een wachtwoord in: start Ultron met start.command.\n")
     with socket.socket() as proef:
         if proef.connect_ex((adres, poort)) == 0:
-            sys.exit(f"\nPoort {poort} is al in gebruik. Draait Jarvis misschien al in een ander venster?\n")
-    print(f"\n  Jarvis draait op  http://localhost:{poort}")
+            sys.exit(f"\nPoort {poort} is al in gebruik. Draait Ultron misschien al in een ander venster?\n")
+    print(f"\n  Ultron draait op  http://localhost:{poort}")
     print("  Laat dit venster open. Stoppen: druk op Control + C.\n")
     uvicorn.run(jarvis.app, host=adres, port=poort, log_level="warning", timeout_graceful_shutdown=3)
 

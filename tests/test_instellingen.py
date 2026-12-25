@@ -39,5 +39,5 @@ def test_env_en_documenten(basismap):
     (basismap / ".env").write_text('# uitleg\nANTHROPIC_API_KEY="abc=123"\n')
     i = Instellingen(basismap)
     assert i.geheim("ANTHROPIC_API_KEY") == "abc=123"
-    assert i.document("persoonlijkheid.md").startswith("You are Jarvis")
+    assert i.document("persoonlijkheid.md").startswith("You are Ultron")
     assert i.document("merk.md") == ""

@@ -1,9 +1,9 @@
 #!/bin/zsh
-# Dubbelklik op dit bestand om Jarvis te starten.
+# Dubbelklik op dit bestand om Ultron te starten.
 cd "${0:A:h}" || exit 1
 
 if [[ ! -x .venv/bin/python ]]; then
-  echo "Eerste keer: Jarvis wordt klaargezet..."
+  echo "Eerste keer: Ultron wordt klaargezet..."
   python3 -m venv .venv || { echo "Python 3 ontbreekt. Installeer het via python.org."; exit 1; }
 fi
 if ! cmp -s requirements.txt .venv/geinstalleerd.txt; then
@@ -23,5 +23,5 @@ chmod 600 .env
 poort=$(sed -n 's/^poort *= *//p' config/instellingen.ini)
 ( sleep 3; open "http://localhost:${poort:-8000}" ) &
 
-# caffeinate houdt je Mac wakker zolang Jarvis draait en de lader erin zit.
+# caffeinate houdt je Mac wakker zolang Ultron draait en de lader erin zit.
 caffeinate -s .venv/bin/python server.py

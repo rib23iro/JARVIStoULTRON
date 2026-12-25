@@ -8,7 +8,7 @@ from kern.instellingen import InstellingFout
 
 def test_pagina_en_app_bestanden(maak_client):
     client = maak_client(ingelogd=False)
-    assert "Jarvis" in client.get("/").text
+    assert "Ultron" in client.get("/").text
     manifest = json.loads(client.get("/manifest.webmanifest").text)
     assert manifest["display"] == "standalone"
     for icoon in manifest["icons"]:

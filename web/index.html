@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Jarvis</title>
+  <title>Ultron</title>
   <meta name="theme-color" content="#05090f">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Jarvis">
+  <meta name="apple-mobile-web-app-title" content="Ultron">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icoon-192.png">
   <link rel="apple-touch-icon" href="/icoon-180.png">
@@ -29,13 +29,13 @@
       <circle cx="200" cy="200" r="142" pathLength="360" stroke-width="1.5" stroke-dasharray="70 290" stroke-dashoffset="-190"/>
       <circle cx="200" cy="200" r="154" pathLength="360" stroke-width="1" stroke-dasharray="40 320" stroke-dashoffset="-20"/>
     </svg>
-    <div class="hart"><span>JARVIS</span></div>
+    <div class="hart"><span>ULTRON</span></div>
   </template>
 
   <main id="login" hidden>
     <div class="ring" aria-hidden="true"></div>
     <form id="login-form">
-      <h1 class="verborgen">Inloggen bij Jarvis</h1>
+      <h1 class="verborgen">Inloggen bij Ultron</h1>
       <input type="text" name="username" value="jarvis" autocomplete="username" hidden>
       <label for="wachtwoord">Wachtwoord</label>
       <input id="wachtwoord" type="password" autocomplete="current-password" required>
@@ -55,18 +55,18 @@
     <main id="chat">
       <header>
         <h1 id="titel"></h1>
-        <button id="wek" class="schakelaar" aria-pressed="false">Hey Jarvis</button>
+        <button id="wek" class="schakelaar" aria-pressed="false">Hey Ultron</button>
         <select id="ai" aria-label="AI-model"></select>
       </header>
       <p id="melding" role="status" hidden></p>
       <div id="kern">
-        <button id="ring-knop" aria-label="Praat met Jarvis"><div class="ring"></div></button>
+        <button id="ring-knop" aria-label="Praat met Ultron"><div class="ring"></div></button>
         <p id="stem-stand" role="status"></p>
       </div>
       <div id="berichten" aria-live="polite"></div>
       <form id="invoer">
-        <textarea id="tekst" rows="1" placeholder="Praat met Jarvis" aria-label="Bericht aan Jarvis" maxlength="40000"></textarea>
-        <button id="praat" class="hoofdknop" type="button" aria-label="Praat met Jarvis" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>
+        <textarea id="tekst" rows="1" placeholder="Praat met Ultron" aria-label="Bericht aan Ultron" maxlength="40000"></textarea>
+        <button id="praat" class="hoofdknop" type="button" aria-label="Praat met Ultron" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg></button>
         <button id="verstuur" class="hoofdknop">Verstuur</button>
         <button id="stop" class="hoofdknop" type="button" hidden>Stop</button>
       </form>
@@ -79,7 +79,7 @@
 
     <main id="info" hidden>
       <header>
-        <button id="naar-chat" class="hoofdknop">Terug naar Jarvis</button>
+        <button id="naar-chat" class="hoofdknop">Terug naar Ultron</button>
         <div id="info-klok"><strong id="info-tijd"></strong><span id="info-datum"></span></div>
         <p id="info-stand" role="status"></p>
       </header>
@@ -87,7 +87,7 @@
         <div id="info-links"></div>
         <div id="info-midden">
           <canvas id="bol" aria-hidden="true"></canvas>
-          <h1>JARVIS</h1>
+          <h1>ULTRON</h1>
         </div>
         <div id="info-rechts"></div>
       </div>

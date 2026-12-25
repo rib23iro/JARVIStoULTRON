@@ -1,7 +1,7 @@
-"""Stem: Jarvis verstaat je (Whisper) en praat terug (de ingebouwde stem van macOS).
+"""Stem: Ultron verstaat je (Whisper) en praat terug (de ingebouwde stem van macOS).
 
 Alles gebeurt op deze Mac, gratis en zonder internet. Geluid wordt nooit bewaard. Wat hij
-hoort terwijl hij op "Hey Jarvis" wacht, wordt meteen vergeten als het niet voor hem is.
+hoort terwijl hij op "Hey Ultron" wacht, wordt meteen vergeten als het niet voor hem is.
 """
 
 import asyncio
@@ -23,15 +23,19 @@ MODEL = "ggml-base.bin"
 RITME = 16000              # geluidsmetingen per seconde die Whisper verwacht
 MAX_BYTES = 30 * RITME * 2  # 30 seconden
 
-WEKWOORD = re.compile(
-    r"^\W*(?:(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+)?(?:d?j[aeo]r[vf]i[sz]|javis)\b\W*(.*)$",
-    re.I | re.S,
-)
+
+def maak_wekwoord(namen: list[str]) -> re.Pattern:
+    """De naam en woorden die er voor de spraakherkenning op lijken, met of zonder 'Hey' ervoor."""
+    return re.compile(
+        r"^\W*(?:(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+)?(?:"
+        + "|".join(re.escape(n) for n in namen) + r")\b\W*(.*)$",
+        re.I | re.S,
+    )
 
 
-def zoek_wekwoord(tekst: str) -> tuple[bool, str]:
-    """'Hey Jarvis, hoe laat is het?' -> (True, 'hoe laat is het?')"""
-    gevonden = WEKWOORD.match(tekst)
+def zoek_wekwoord(tekst: str, wekwoord: re.Pattern) -> tuple[bool, str]:
+    """'Hey Ultron, hoe laat is het?' -> (True, 'hoe laat is het?')"""
+    gevonden = wekwoord.match(tekst)
     return (True, gevonden.group(1).strip()) if gevonden else (False, "")
 
 
@@ -48,13 +52,14 @@ def schoon_om_te_spreken(tekst: str) -> str:
 
 
 class Luisteraar:
-    def __init__(self, pad: Path, taal: str):
+    def __init__(self, pad: Path, taal: str, naam: str):
         self.pad, self.taal = pad, taal
+        self.hint = f"{naam}, {naam}, {naam}."  # zo herkent Whisper de naam veel beter
         self._model = None
         self._slot = threading.Lock()  # één opname tegelijk
 
     def reden(self) -> str | None:
-        return None if self.pad.exists() else "Het spraakmodel ontbreekt. Start Jarvis opnieuw met start.command."
+        return None if self.pad.exists() else "Het spraakmodel ontbreekt. Start Ultron opnieuw met start.command."
 
     def laad(self) -> None:
         with self._slot:
@@ -77,7 +82,9 @@ class Luisteraar:
         with self._slot:
             self._laad()
             # temperature_inc=0: bij geruis niet eindeloos opnieuw proberen
-            delen = self._model.transcribe(golf, language=self.taal, no_context=True, temperature_inc=0.0)
+            delen = self._model.transcribe(
+                golf, language=self.taal, initial_prompt=self.hint, no_context=True, temperature_inc=0.0,
+            )
         return schoon_gehoord(" ".join(d.text for d in delen))
 
 
@@ -115,7 +122,9 @@ def start(jarvis) -> None:
     if taal not in ("auto", "en", "nl"):
         raise InstellingFout(f"'taal' onder [stem] moet auto, en of nl zijn, maar er staat '{taal}'.")
     vervolg = inst.getal("stem", "vervolg_seconden")
-    luisteraar = Luisteraar(inst.datamap / "modellen" / MODEL, taal)
+    naam = inst.tekst("algemeen", "naam")
+    wekwoord_patroon = maak_wekwoord([naam, *inst.lijst("stem", "klinkt_als")])
+    luisteraar = Luisteraar(inst.datamap / "modellen" / MODEL, taal, naam)
     spreker = Spreker(inst.tekst("stem", "stem"), inst.getal("stem", "tempo"))
     jarvis.stem = (luisteraar, spreker)
     tegelijk = asyncio.Semaphore(2)
@@ -153,8 +162,8 @@ def start(jarvis) -> None:
         tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""
         if not wekwoord:
             return {"tekst": tekst, "gewekt": True}
-        gewekt, opdracht = zoek_wekwoord(tekst)
-        return {"tekst": opdracht, "gewekt": gewekt}  # niet voor Jarvis? Dan gaat de tekst nergens heen.
+        gewekt, opdracht = zoek_wekwoord(tekst, wekwoord_patroon)
+        return {"tekst": opdracht, "gewekt": gewekt}  # niet voor Ultron? Dan gaat de tekst nergens heen.
 
     @app.post("/api/stem/spreek")
     async def spreek(verzoek: SpreekVerzoek):

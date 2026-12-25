@@ -209,7 +209,7 @@ def start(jarvis) -> None:
         if nieuw.ai not in jarvis.ai:
             raise HTTPException(400, "Deze AI-module staat uit of kon niet starten.")
         if nieuw.gesprek_id in lopend:
-            raise HTTPException(409, "Jarvis is nog bezig met het vorige antwoord.")
+            raise HTTPException(409, "Ultron is nog bezig met het vorige antwoord.")
         tekst = nieuw.tekst.strip()
         with opslag.verbinding() as db:
             if nieuw.opnieuw:
