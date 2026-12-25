@@ -101,7 +101,7 @@ async def voer_uit(agenten: dict[str, Agent], berichten: list[dict], ai) -> tupl
                 return agent.label, antwoord
     except Exception as fout:  # een kapotte agent mag nooit doen alsof het gelukt is
         log.exception("Agent %s werkt niet", bezig)
-        raise AIFout(f"The {bezig} agent could not do this. Look at the Terminal window.") from fout
+        raise AIFout(f"The {bezig} agent could not do this. Look at the Terminal window, or at Ultron > Show Log in the app.") from fout
     return None
 
 

@@ -141,7 +141,7 @@ def start(jarvis) -> None:
             bezig.wachtrij.put_nowait({"fout": str(fout)})
         except Exception:
             log.exception("Onverwachte fout bij het antwoorden")
-            bezig.wachtrij.put_nowait({"fout": "Something unexpected went wrong. Look at the Terminal window."})
+            bezig.wachtrij.put_nowait({"fout": "Something unexpected went wrong. Look at the Terminal window, or at Ultron > Show Log in the app."})
         finally:
             if bezig.tekst.strip():  # ook een half of gestopt antwoord bewaren
                 with opslag.verbinding() as db:
