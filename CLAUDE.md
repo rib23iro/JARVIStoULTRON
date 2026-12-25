@@ -20,6 +20,8 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] Whoop-agent (alleen lezen), getest met een nagebootste WHOOP
 - [ ] De eigenaar heeft Whoop echt gekoppeld (sleutels in `.env`, dan "Connect Whoop" op het infoscherm)
 - [x] Uitleg met beeld: eigen scherm met twee animaties (aarde en zon, beurs) en Wikipedia voor de rest
+- [x] Beeld van elke beschrijving ("Ultron, show me a rocket launching into space"), daarna aan te passen
+- [ ] De eigenaar heeft dat met zijn eigen stem en eigen ideeën geprobeerd
 - [ ] De eigenaar heeft het uitlegscherm met de stem geprobeerd (loopt de stap gelijk met wat hij zegt?)
 - [x] Mac-app met eigen venster en icoon (`~/Applications/Ultron.app`)
 - [x] Onderbreken met de stem ("Ultron, stop", "Ultron, shorter", "Ultron, <nieuwe vraag>"); getest met nagespeeld geluid
@@ -62,6 +64,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/herinneringen.py`, `web/herinneringen.js` | De agent voor herinneringen, ook uit te zetten |
 | `modules/whoop.py` | De agent voor Whoop: herstel, slaap, inspanning. Alleen lezen, ook uit te zetten |
 | `modules/uitleg.py`, `web/uitleg.js` | Uitleg met beeld op een eigen scherm, ook uit te zetten |
+| `modules/simulatie.py`, `web/simulatie.js` | Een bewegend beeld van wat je beschrijft, ook uit te zetten |
 | `modules/korter.py` | "Ultron, shorter": het laatste antwoord in één of twee zinnen, ook uit te zetten |
 | `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Ultron" en voorlezen in de browser |
 | `web/` | De webpagina, zonder bouwstap |
@@ -162,6 +165,16 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Wikipedia weigerde zoekopdrachten zonder contactgegevens. De eigenaar vult `WIKIPEDIA_CONTACT` in `.env` zelf in;
   vul nooit zelf een e-mailadres in. Daarmee werkt het (getest 2026-12-25).
 - Eerst het onderwerp zelf als titel (`titels()`), dan pas zoeken: zoeken geeft soms een leeg antwoord of een verkeerd artikel.
+
+## Beeld van een beschrijving
+
+- "Show me / simulate / draw / visualize ..." (wens van de eigenaar). De code in `ontleed()` herkent voorwerpen en bewegingen en
+  `bouw()` bepaalt waar alles staat; het lokale model kiest alleen een vorm voor een woord dat de code niet kent
+  ("ferrari" lijkt op "car"). Het model de hele scène laten maken is geprobeerd: de plekken klopten niet.
+- Nieuw voorwerp: in `GETEKEND` (eigen tekening in `TEKEN` in `simulatie.js`) of in `ANDERS` (naam van een emoji). Nieuwe
+  beweging: in `DOET` en in `bereken()`. Elke plek is een functie van de tijd; bewaar niets tussen twee beelden.
+- Aanpassen ("bigger", "blue", "add a moon", "slower") werkt alleen op de laatste scène, die alleen in het geheugen staat.
+- Na "shorter" blijft het beeld staan (`HoudBeeld`); een andere vraag zonder beeld sluit het.
 
 ## De Mac-app
 

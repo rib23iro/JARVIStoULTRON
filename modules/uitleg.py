@@ -54,6 +54,7 @@ def onderwerp(vraag: str) -> str | None:
     rest = gevonden["rest"].strip(" .?!")
     rest = re.sub(r"(?: to me| for me|,? please)+$", "", rest, flags=re.I)
     rest = re.sub(r"^(?:how|what|why) (?:(?:does|do|did|is|are|was|were|can) )?", "", rest, flags=re.I)
+    rest = re.sub(r"^(?:a |an |the |some )?(?:pictures?|photos?|images?) of ", "", rest, flags=re.I)
     rest = re.sub(r"^(?:caused?|causes|makes?|happen(?:s|ed)?(?: (?:when|if|to|during|in|inside))?) ", "", rest, flags=re.I)
     rest = re.sub(r"\b(?:the|a|an)\b", "", rest, flags=re.I)
     rest = re.sub(r"\s+(?:works?|is|are)$", "", " ".join(rest.split()), flags=re.I)

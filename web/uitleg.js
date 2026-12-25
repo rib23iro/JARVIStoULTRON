@@ -25,6 +25,7 @@ const Uitleg = (() => {
   }
 
   function toon(nieuw) {
+    if (nieuw.scene === "simulatie" && beeld?.titel !== nieuw.titel) tijd = -1500;  // een nieuwe scène begint bij het begin
     beeld = nieuw;
     pauze = false;
     gesproken = 0;
@@ -272,7 +273,8 @@ const Uitleg = (() => {
     }
   }
 
-  const SCENES = { aarde, beurs, wiki };
+  const simulatie = (t) => Simulatie.teken({ c, b, h, t, licht, rood, grijs, beeld, nu });
+  const SCENES = { aarde, beurs, wiki, simulatie };
 
   function stap(moment) {
     loop = beeld ? requestAnimationFrame(stap) : 0;

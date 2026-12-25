@@ -62,7 +62,7 @@ class LokaalModel:
             return None
         return naam if naam in keuzes and naam != "no_tool" else None
 
-    async def vat_samen(self, opdracht, tekst, max_tokens=220):
+    async def vat_samen(self, opdracht, tekst, max_tokens=220, vorm=None):
         """Een korte tekst op basis van een andere tekst, zo nauwkeurig mogelijk. None als het niet lukt."""
         verzoek = {
             "model": self.model,
@@ -70,6 +70,7 @@ class LokaalModel:
             "stream": False,
             "keep_alive": "10m",
             "options": {"num_ctx": self.context_tokens, "temperature": 0, "num_predict": max_tokens},
+            **({"format": vorm} if vorm else {}),  # een vaste vorm, zodat de code het antwoord kan lezen
         }
         try:
             async with self._http() as http:
