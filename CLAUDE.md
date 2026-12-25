@@ -19,6 +19,9 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] Agentsysteem en eenmalige herinneringen, hardop en met een melding
 - [x] Whoop-agent (alleen lezen), getest met een nagebootste WHOOP
 - [ ] De eigenaar heeft Whoop echt gekoppeld (sleutels in `.env`, dan "Connect Whoop" op het infoscherm)
+- [x] Uitleg met beeld: eigen scherm met twee animaties (aarde en zon, beurs) en Wikipedia voor de rest
+- [ ] De eigenaar heeft het uitlegscherm met de stem geprobeerd (loopt de stap gelijk met wat hij zegt?)
+- [ ] Wikipedia werkt nog niet betrouwbaar: weigert (403) zonder contactgegevens, zie "Uitleg met beeld"
 - [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 4. Shopify (alleen lezen),
       5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
 - [ ] Later, nog NIET bouwen: planning/agenda, herhalende herinneringen, oproepen beantwoorden (voorbeeld van de eigenaar)
@@ -55,6 +58,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/stem.py` | Luisteren en praten, ook uit te zetten. `stem_model.py` haalt het model op |
 | `modules/herinneringen.py`, `web/herinneringen.js` | De agent voor herinneringen, ook uit te zetten |
 | `modules/whoop.py` | De agent voor Whoop: herstel, slaap, inspanning. Alleen lezen, ook uit te zetten |
+| `modules/uitleg.py`, `web/uitleg.js` | Uitleg met beeld op een eigen scherm, ook uit te zetten |
 | `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Ultron" en voorlezen in de browser |
 | `web/` | De webpagina, zonder bouwstap |
 | `data/` | Gegevens en back-ups. Niet in git |
@@ -134,6 +138,17 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   trends, cijfers alleen 5 minuten in het geheugen, en antwoorden met cijfers (`NietBewaren`) komen niet in
   het gesprek en niet bij het AI-model. Verander dat niet zonder akkoord van de eigenaar. Ook geen advies geven.
 - Gratis, maar een WHOOP-abonnement is nodig. De toegangssleutel staat in `data/whoop.json`.
+
+## Uitleg met beeld
+
+- "Explain ...", "How does ... work" en "Tell me about ..." openen het uitlegscherm (wens van de eigenaar, naar een
+  filmbeeld: stappen links, groot beeld midden, feiten rechts; in rood en grijs).
+- Eigen animatie: tekst en feiten staan in `EIGEN_ONDERWERPEN` (`modules/uitleg.py`), de tekening in `SCENES`
+  (`web/uitleg.js`). Geen verzonnen cijfers; bij een voorbeeldlijn staat dat het een voorbeeld is.
+- Andere onderwerpen: letterlijk uit de Engelse Wikipedia. Lukt dat niet, dan antwoordt het AI-model gewoon, zonder
+  scherm. Uit te zetten met `wikipedia = uit` onder `[uitleg]`. De server haalt het plaatje op, niet de browser.
+- Wikipedia weigerde zoekopdrachten zonder contactgegevens. De eigenaar vult `WIKIPEDIA_CONTACT` in `.env` zelf in;
+  vul nooit zelf een e-mailadres in. Of het daarmee wel werkt is nog niet getest.
 
 ## Verhuizen naar een server
 
