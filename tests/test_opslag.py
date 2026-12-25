@@ -45,7 +45,7 @@ def test_mislukte_wijziging_wordt_teruggedraaid(tmp_path):
 def test_nieuwere_gegevens_worden_niet_aangeraakt(tmp_path):
     o = Opslag(tmp_path)
     o.structuur("proef", [V1, V2])
-    with pytest.raises(RuntimeError, match="nieuwere versie"):
+    with pytest.raises(RuntimeError, match="newer version"):
         o.structuur("proef", [V1])
 
 

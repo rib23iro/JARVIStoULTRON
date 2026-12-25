@@ -116,5 +116,5 @@ def test_geschiedenis_past_en_begint_met_gebruiker():
     assert kies_geschiedenis(b, 100) == b
     assert [x["content"][0] for x in kies_geschiedenis(b, 25)] == ["c"]
     assert kies_geschiedenis([b[0], b[2]], 100)[0]["content"] == "a" * 10 + "\n\n" + "c" * 10
-    with pytest.raises(AIFout, match="te lang"):
+    with pytest.raises(AIFout, match="too long"):
         kies_geschiedenis(b, 5)

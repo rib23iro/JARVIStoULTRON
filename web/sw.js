@@ -1,6 +1,6 @@
 // Bewaart alleen de lege app, zodat Ultron ook zonder verbinding opent.
 // Gesprekken (/api/) worden met opzet nooit op het apparaat bewaard.
-const OPSLAG = "jarvis-10";
+const OPSLAG = "jarvis-12";
 const BESTANDEN = ["/", "/app.js", "/info.js", "/stem.js", "/microfoon.js", "/herinneringen.js", "/stijl.css", "/uiterlijk.css", "/manifest.webmanifest", "/icoon-180.png", "/icoon-192.png"];
 
 self.addEventListener("install", (e) => {

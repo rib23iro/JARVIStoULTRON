@@ -16,7 +16,7 @@ def test_panelen_tonen_echte_gegevens(maak_client):
     regels = panelen(client)[0]["gesprekken"]["regels"]
     assert regels[0]["waarde"] == "1"
     assert regels[-1]["naam"] == "Thee" and regels[-1]["waarde"] == "02-01 03:04"
-    assert "Whoop" in later
+    assert "Shopify" in later and "Whoop" not in later
 
 
 def test_kapot_paneel_breekt_de_rest_niet(maak_client):

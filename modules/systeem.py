@@ -13,10 +13,10 @@ def start(jarvis) -> None:
         geheugen = psutil.virtual_memory()
         schijf = psutil.disk_usage(datamap)
         processor = psutil.cpu_percent()
-        return paneel("Systeem", [
+        return paneel("System", [
             regel("Processor", f"{processor:.0f}%", deel=processor),
-            regel("Geheugen", f"{geheugen.percent:.0f}%", deel=geheugen.percent),
-            regel("Schijf", f"{schijf.percent:.0f}%", stand=LET_OP if schijf.percent >= 90 else "", deel=schijf.percent),
+            regel("Memory", f"{geheugen.percent:.0f}%", deel=geheugen.percent),
+            regel("Disk", f"{schijf.percent:.0f}%", stand=LET_OP if schijf.percent >= 90 else "", deel=schijf.percent),
         ], vorm="meters")
 
     jarvis.panelen["systeem"] = systeem

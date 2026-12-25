@@ -53,8 +53,8 @@ class Opslag:
         versie = rij["versie"] if rij else 0
         if versie > len(stappen):
             raise RuntimeError(
-                f"De gegevens van '{module}' zijn gemaakt door een nieuwere versie van Ultron. "
-                "Er is niets gewijzigd."
+                f"The data of '{module}' was made by a newer version of Ultron. "
+                "Nothing was changed."
             )
         if versie == len(stappen):
             return

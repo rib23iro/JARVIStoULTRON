@@ -16,7 +16,7 @@ const Herinneringen = (() => {
       tekst.textContent = h.tekst;
       const knop = document.createElement("button");
       knop.className = "hoofdknop";
-      knop.textContent = "Gezien";
+      knop.textContent = "Got it";
       knop.onclick = async () => {
         try { await api(`/api/herinneringen/${h.id}/gezien`, { methode: "POST" }); kijk(); } catch (fout) { meld(fout.message); }
       };

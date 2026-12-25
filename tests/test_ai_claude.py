@@ -68,7 +68,7 @@ def test_maandlimiet_stopt_voor_er_iets_verstuurd_wordt(tmp_path):
 
     m = maak(tmp_path, server, limiet=0.001)
     verzamel(m)
-    with pytest.raises(AIFout, match="maandlimiet"):
+    with pytest.raises(AIFout, match="monthly limit"):
         verzamel(m)
     assert len(aanroepen) == 1
 
@@ -87,12 +87,12 @@ def test_afgebroken_antwoord_telt_ook_mee(tmp_path):
 
 def test_zonder_sleutel(tmp_path):
     m = ClaudeModel(Opslag(tmp_path), "", "claude-haiku-5-5", "low", 8000, 40000, 5, (0.1, 0.5))
-    assert "geen API-sleutel" in asyncio.run(m.status())
+    assert "no API key" in asyncio.run(m.status())
 
 
 @pytest.mark.parametrize("code, tekst, verwacht", [
-    (401, "x", "API-sleutel"), (404, "x", "bestaat niet"), (429, "x", "te veel verzoeken"),
-    (400, "Your credit balance is too low", "tegoed"), (529, "x", "later opnieuw"),
+    (401, "x", "API key"), (404, "x", "does not exist"), (429, "x", "too many requests"),
+    (400, "Your credit balance is too low", "credit"), (529, "x", "again later"),
 ])
 def test_begrijpelijke_fouten(tmp_path, code, tekst, verwacht):
     fout = {"type": "error", "error": {"type": "x", "message": tekst}}
@@ -101,7 +101,7 @@ def test_begrijpelijke_fouten(tmp_path, code, tekst, verwacht):
 
 
 def test_weigering(tmp_path):
-    with pytest.raises(AIFout, match="niet beantwoorden"):
+    with pytest.raises(AIFout, match="will not answer"):
         verzamel(maak(tmp_path, lambda v: stroom("refusal")))
 
 

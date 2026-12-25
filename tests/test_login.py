@@ -57,7 +57,8 @@ def test_sessie_verloopt(login, monkeypatch):
 
 def test_alles_onder_api_is_dicht_zonder_login(maak_client):
     client = maak_client(ingelogd=False)
-    open_ = {"/api/login", "/api/ingelogd"}
+    # De callback van Whoop controleert zelf een eenmalige code, zie tests/test_whoop.py.
+    open_ = {"/api/login", "/api/ingelogd", "/api/whoop/callback"}
     routes = [r for r in client.app.routes if getattr(r, "path", "").startswith("/api/")]
     assert len(routes) > len(open_)
     for route in routes:

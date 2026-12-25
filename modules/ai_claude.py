@@ -18,7 +18,7 @@ STRUCTUUR = [
 
 
 class ClaudeModel:
-    label = "Claude (betaald)"
+    label = "Claude (paid)"
     betaald = True
 
     def __init__(self, opslag, sleutel, model, denkkracht, max_tokens, geschiedenis_tekens,
@@ -57,16 +57,16 @@ class ClaudeModel:
         bedrag, limiet = self.verbruikt(), self.maandlimiet
         deel = min(100, bedrag / limiet * 100) if limiet else 100
         stand = FOUT if deel >= 100 else LET_OP if deel >= 80 else GOED
-        return paneel("Kosten Claude", [
-            regel("Deze maand (schatting)", f"${bedrag:.2f} van ${limiet:.2f}", stand, deel=deel),
+        return paneel("Claude costs", [
+            regel("This month (estimate)", f"${bedrag:.2f} of ${limiet:.2f}", stand, deel=deel),
             regel("Model", self.model),
         ])
 
     async def status(self):
         if self._client is None:
-            return "Er staat nog geen API-sleutel in het bestand .env."
+            return "There is no API key in the .env file yet."
         if self.verbruikt() >= self.maandlimiet:
-            return f"De maandlimiet van ${self.maandlimiet:.2f} is bereikt."
+            return f"The monthly limit of ${self.maandlimiet:.2f} has been reached."
         return None
 
     async def antwoord(self, systeem, berichten):
@@ -95,23 +95,23 @@ class ClaudeModel:
                         invoer = len(systeem) + sum(len(b["content"]) for b in berichten)
                         self._noteer(invoer // 3, tekens // 2 + 500)
             if bericht.stop_reason == "refusal":
-                raise AIFout("Claude wil deze vraag niet beantwoorden. Probeer het anders te formuleren.")
+                raise AIFout("Claude will not answer this question. Try phrasing it differently.")
             if bericht.stop_reason == "max_tokens":
                 yield AFGEKAPT
         except anthropic.AuthenticationError as fout:
-            raise AIFout("De API-sleutel in .env klopt niet of is ingetrokken.") from fout
+            raise AIFout("The API key in .env is wrong or has been revoked.") from fout
         except anthropic.PermissionDeniedError as fout:
-            raise AIFout("Deze API-sleutel mag dit model niet gebruiken.") from fout
+            raise AIFout("This API key may not use this model.") from fout
         except anthropic.NotFoundError as fout:
-            raise AIFout(f"Het model '{self.model}' bestaat niet. Controleer instellingen.ini.") from fout
+            raise AIFout(f"The model '{self.model}' does not exist. Check instellingen.ini.") from fout
         except anthropic.RateLimitError as fout:
-            raise AIFout("Claude krijgt te veel verzoeken. Wacht even en probeer het opnieuw.") from fout
+            raise AIFout("Claude is receiving too many requests. Wait a moment and try again.") from fout
         except anthropic.APIStatusError as fout:
             if "credit balance" in str(fout).lower():
-                raise AIFout("Je tegoed bij Anthropic is op. Koop bij in de Claude Console.") from fout
-            raise AIFout(f"Claude gaf een fout (code {fout.status_code}). Probeer het later opnieuw.") from fout
+                raise AIFout("Your Anthropic credit has run out. Top it up in the Claude Console.") from fout
+            raise AIFout(f"Claude returned an error (code {fout.status_code}). Try again later.") from fout
         except anthropic.APIConnectionError as fout:
-            raise AIFout("Geen verbinding met Claude. Controleer je internet.") from fout
+            raise AIFout("No connection to Claude. Check your internet.") from fout
 
 
 def start(jarvis) -> None:
@@ -123,7 +123,7 @@ def start(jarvis) -> None:
         if len(prijs) != 2 or not all(0 < p < 10_000 for p in prijs):
             raise ValueError
     except ValueError:
-        raise InstellingFout(f"De prijs van '{model}' moet eruitzien als: 0.10 / 0.50") from None
+        raise InstellingFout(f"The price of '{model}' must look like: 0.10 / 0.50") from None
     jarvis.ai["ai_claude"] = ClaudeModel(
         jarvis.opslag,
         inst.geheim("ANTHROPIC_API_KEY"),

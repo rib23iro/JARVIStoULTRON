@@ -51,10 +51,10 @@ def test_zetten(client, vraag, verwacht):
 
 def test_antwoord_en_bron(client):
     delen = stuur(client, "Remind me tomorrow at nine to call my mum")
-    assert delen[1] == {"bron": "Herinneringen",
+    assert delen[1] == {"bron": "Reminders",
                         "stuk": "Very good. I will remind you tomorrow at 09:00: call your mum."}
     g = client.get(f"/api/gesprekken/{delen[0]['gesprek']['id']}").json()
-    assert g["berichten"][-1]["ai"] == "Herinneringen" and g["ai"] == "ai_lokaal"
+    assert g["berichten"][-1]["ai"] == "Reminders" and g["ai"] == "ai_lokaal"
 
 
 @pytest.mark.parametrize("vraag, tekst", [
@@ -167,7 +167,7 @@ def test_spreekt_vanzelf_op_tijd(maak_client, wijzig):
 def test_paneel_en_uitzetten(client, maak_client, wijzig):
     zeg(client, "Remind me at five to call Sam")
     p = {x["naam"]: x for x in client.get("/api/info").json()["panelen"]}["herinneringen"]
-    assert p["regels"][0]["naam"] == "call Sam" and p["regels"][0]["waarde"] == "Vandaag om 17:00"
+    assert p["regels"][0]["naam"] == "call Sam" and p["regels"][0]["waarde"] == "Today at 17:00"
     wijzig("herinneringen = aan", "herinneringen = uit")
     uit = maak_client()
     uit.jarvis.ai["ai_lokaal"] = NepAI()

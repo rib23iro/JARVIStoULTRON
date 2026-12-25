@@ -9,6 +9,7 @@ Bij elke vraag gebeurt dit:
 Het antwoord van een agent komt uit de code en niet uit het AI-model. Zo klopt altijd wat hij zegt.
 """
 
+import inspect
 import logging
 import re
 from dataclasses import dataclass, field
@@ -32,6 +33,21 @@ BEWERING = re.compile(
     r"(?:set|added|scheduled|sent|created|cancell?ed|booked)\b", re.I)
 
 MAX_TEKENS = 500  # een langere tekst is geen opdracht maar een verhaal
+
+
+class NietBewaren(str):
+    """Een antwoord dat je wel te zien krijgt, maar dat niet bewaard wordt. In het gesprek
+    (en dus bij het AI-model) komt alleen de tekst `bewaar` terecht."""
+
+    def __new__(cls, antwoord: str, bewaar: str):
+        nieuw = super().__new__(cls, antwoord)
+        nieuw.bewaar = bewaar
+        return nieuw
+
+
+async def _wacht(antwoord):
+    """direct() en doe() mogen ook async zijn, bijvoorbeeld om iets van internet te halen."""
+    return await antwoord if inspect.isawaitable(antwoord) else antwoord
 
 
 @dataclass
@@ -63,7 +79,7 @@ async def voer_uit(agenten: dict[str, Agent], berichten: list[dict], ai) -> tupl
     try:
         for agent in agenten.values():
             bezig = agent.label
-            if antwoord := agent.direct(berichten):
+            if antwoord := await _wacht(agent.direct(berichten)):
                 return agent.label, antwoord
         keuzes = {f.naam: (a, f) for a in agenten.values() if a.misschien.search(vraag) for f in a.functies}
         if not keuzes or not hasattr(ai, "kies"):
@@ -72,11 +88,11 @@ async def voer_uit(agenten: dict[str, Agent], berichten: list[dict], ai) -> tupl
         if gekozen:
             agent, functie = gekozen
             bezig = agent.label
-            if antwoord := functie.doe(vraag):
+            if antwoord := await _wacht(functie.doe(vraag)):
                 return agent.label, antwoord
     except Exception as fout:  # een kapotte agent mag nooit doen alsof het gelukt is
         log.exception("Agent %s werkt niet", bezig)
-        raise AIFout(f"De agent {bezig} kon dit niet uitvoeren. Kijk in het Terminal-venster.") from fout
+        raise AIFout(f"The {bezig} agent could not do this. Look at the Terminal window.") from fout
     return None
 
 

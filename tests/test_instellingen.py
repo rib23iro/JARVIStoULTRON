@@ -19,11 +19,11 @@ def test_duidelijke_fout_bij_verkeerde_waarde(basismap, wijzig):
     wijzig("ai_claude = aan", "ai_claude = misschien")
     wijzig("poort = 8000", "poort = acht")
     i = Instellingen(basismap)
-    with pytest.raises(InstellingFout, match="'aan' of 'uit'"):
+    with pytest.raises(InstellingFout, match=r"'aan' \(on\) or 'uit'"):
         i.aan("modules", "ai_claude")
-    with pytest.raises(InstellingFout, match="getal"):
+    with pytest.raises(InstellingFout, match="number"):
         i.getal("server", "poort")
-    with pytest.raises(InstellingFout, match="ontbreekt"):
+    with pytest.raises(InstellingFout, match="is missing"):
         i.tekst("server", "bestaat_niet")
 
 

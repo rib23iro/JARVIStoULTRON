@@ -27,7 +27,8 @@ const Info = (() => {
   }
 
   function regelEl(regel) {
-    const el = maak(regel.gesprek_id ? "button" : "div", "regel");
+    const el = maak(regel.link ? "a" : regel.gesprek_id ? "button" : "div", "regel");
+    if (regel.link) el.href = regel.link;
     if (regel.stand) el.append(maak("i", `bol ${regel.stand}`));
     const tekst = maak("div", "regel-tekst");
     tekst.append(maak("strong", "", regel.naam), maak("span", "", regel.waarde));
@@ -57,11 +58,11 @@ const Info = (() => {
   // Vaste plek per agent, ook zodra hij echt gekoppeld is. Onbekende agenten komen onderaan.
   const PLEK = { "saxo bank": "info-links", whoop: "info-links", shopify: "info-rechts", marketing: "info-rechts" };
   const WAT = {
-    "saxo bank": "Je aandelen en beleggingen",
-    whoop: "Herstel, slaap en inspanning",
-    shopify: "Verkoop en cijfers van je merk",
-    marketing: "Creatieve ideeën voor je merk",
-    herinneringen: "Wat Ultron voor je onthoudt",
+    "saxo bank": "Your shares and investments",
+    whoop: "Recovery, sleep and strain",
+    shopify: "Sales and figures for your brand",
+    marketing: "Creative ideas for your brand",
+    reminders: "What Ultron remembers for you",
   };
 
   function toon(info) {
@@ -74,16 +75,16 @@ const Info = (() => {
     for (const p of info.panelen) if (p.agent) zet(p.titel, paneelEl(p));
     for (const naam of info.nog_niet_gekoppeld) {
       const el = maak("section", "paneel later");
-      el.append(maak("h2", "", naam), maak("p", "", "Nog niet gekoppeld"));
+      el.append(maak("h2", "", naam), maak("p", "", "Not connected yet"));
       zet(naam, el);
     }
     const volgorde = Object.keys(WAT);
     const rang = (el) => volgorde.indexOf(el.querySelector("h2").textContent.toLowerCase());
     for (const [id, els] of Object.entries(delen)) $(id).replaceChildren(...els.sort((a, b) => rang(a) - rang(b)));
     // Van de panelen die niet op het scherm staan, zie je hier alleen de problemen.
-    const regels = info.panelen.flatMap((p) => p.regels);
+    const regels = info.panelen.filter((p) => !p.agent).flatMap((p) => p.regels);
     const probleem = regels.find((r) => r.stand === "fout") || regels.find((r) => r.stand === "let_op");
-    const stand = probleem ? `Let op: ${probleem.naam}` : "Alles in orde";
+    const stand = probleem ? `Attention: ${probleem.naam}` : "All good";
     $("info-stand").className = probleem ? probleem.stand : "goed";
     $("info-stand").title = probleem ? probleem.waarde : "";
     if ($("info-stand").textContent !== stand) $("info-stand").textContent = stand;
@@ -96,7 +97,7 @@ const Info = (() => {
       if (zichtbaar) toon(info);
     } catch (fout) {
       $("info-stand").className = "fout";
-      $("info-stand").textContent = fout.code ? fout.message : "Geen verbinding";
+      $("info-stand").textContent = fout.code ? fout.message : "No connection";
     }
     clearTimeout(ophalen);
     if (zichtbaar) ophalen = setTimeout(ververs, 5000);
@@ -104,8 +105,8 @@ const Info = (() => {
 
   function tik() {
     const nu = new Date();
-    $("info-tijd").textContent = nu.toLocaleTimeString("nl-NL");
-    $("info-datum").textContent = nu.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    $("info-tijd").textContent = nu.toLocaleTimeString("en-GB");
+    $("info-datum").textContent = nu.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   }
 
   // ---------- Uitzoomen ----------

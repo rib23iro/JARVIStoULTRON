@@ -17,12 +17,12 @@ async function api(pad, opties = {}) {
       body: opties.data ? JSON.stringify(opties.data) : undefined,
     });
   } catch {
-    throw new Error("Geen verbinding met Ultron. Staat je Mac aan en is Ultron gestart?");
+    throw new Error("No connection to Ultron. Is your Mac on and is Ultron running?");
   }
   if (!r.ok) {
     const fout = await r.json().catch(() => ({}));
     if (r.status === 401 && pad !== "/api/login") toonLogin();
-    const tekst = fout.fout || (typeof fout.detail === "string" ? fout.detail : "Er ging iets mis.");
+    const tekst = fout.fout || (typeof fout.detail === "string" ? fout.detail : "Something went wrong.");
     throw Object.assign(new Error(tekst), { code: r.status });
   }
   return opties.stroom ? r : r.json();
@@ -119,8 +119,8 @@ function kiesAi(naam) {
 
 function toonAiMelding() {
   const ai = status.ai.find((a) => a.naam === $("ai").value);
-  const kapot = Object.entries(status.modulefouten).map(([m, f]) => `Module ${m} werkt niet: ${f}`);
-  if (!ai) kapot.push("Er staat geen AI-module aan in config/instellingen.ini.");
+  const kapot = Object.entries(status.modulefouten).map(([m, f]) => `Module ${m} is not working: ${f}`);
+  if (!ai) kapot.push("No AI module is switched on in config/instellingen.ini.");
   meld([ai && ai.reden, ...kapot].filter(Boolean).join(" "));
 }
 
@@ -174,7 +174,7 @@ function toonProbleem(tekst) {
   p.className = "fout";
   p.textContent = tekst;
   const knop = document.createElement("button");
-  knop.textContent = "Opnieuw proberen";
+  knop.textContent = "Try again";
   knop.onclick = () => { if (!bezig) { el.remove(); vraag("", true); } };
   el.append(p, knop);
   $("berichten").append(el);
@@ -199,7 +199,7 @@ async function laadLijst() {
     const weg = document.createElement("button");
     weg.className = "weg";
     weg.textContent = "✕";
-    weg.setAttribute("aria-label", `Verwijder ${g.titel}`);
+    weg.setAttribute("aria-label", `Delete ${g.titel}`);
     weg.onclick = () => verwijder(g);
     rij.append(open, weg);
     return rij;
@@ -233,7 +233,7 @@ async function openGesprek(id) {
     g.berichten.forEach((b) => voegToe(b.rol, b.tekst, b.ai));
     zetBezig(g.bezig);
     if (g.bezig) volg(id, mijn, g);
-    else if (g.berichten.at(-1)?.rol === "user") toonProbleem("Deze vraag is nog niet beantwoord.");
+    else if (g.berichten.at(-1)?.rol === "user") toonProbleem("This question has not been answered yet.");
     onderaan(true);
     await laadLijst();
   } catch (fout) {
@@ -257,12 +257,12 @@ async function volg(id, mijn, g) {
 function denkt(el) {
   const s = document.createElement("span");
   s.className = "denkt";
-  s.textContent = "Ultron denkt na…";
+  s.textContent = "Ultron is thinking…";
   el.replaceChildren(s);
 }
 
 async function verwijder(g) {
-  if (!confirm(`"${g.titel}" definitief verwijderen?`)) return;
+  if (!confirm(`Permanently delete "${g.titel}"?`)) return;
   try {
     await api(`/api/gesprekken/${g.id}`, { methode: "DELETE" });
     if (g.id === gesprekId) nieuwGesprek();
@@ -324,7 +324,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
   if (mijn !== beurt) return;
   if (!klaar) return openGesprek(gesprekId);  // verbinding viel weg: verder volgen
   zetBezig(false);
-  if (!antwoord) { el.parentElement.remove(); aantal--; probleem ||= "Gestopt voordat er een antwoord was."; }
+  if (!antwoord) { el.parentElement.remove(); aantal--; probleem ||= "Stopped before there was an answer."; }
   if (probleem && antwoord) meld(probleem); else if (probleem) toonProbleem(probleem); else meld("");
   laadLijst().catch(() => {});
   return probleem;
@@ -385,7 +385,7 @@ $("snel-gesprekken").onclick = () => { menu(true); laadLijst().catch(() => {}); 
 $("snel-backup").onclick = async () => {
   try {
     const { tijd } = await api("/api/backup", { methode: "POST" });
-    $("snel-melding").textContent = `Back-up gemaakt om ${tijd}.`;
+    $("snel-melding").textContent = `Backup made at ${tijd}.`;
     Info.ververs();
   } catch (fout) { $("snel-melding").textContent = fout.message; }
 };
@@ -397,7 +397,7 @@ let vorigeAi = "";
 $("ai").onfocus = () => { vorigeAi = $("ai").value; };
 $("ai").onchange = async () => {
   const ai = status.ai.find((a) => a.naam === $("ai").value);
-  if (ai.betaald && !confirm("Claude kost een klein bedrag per bericht. Je berichten en het eerdere deel van dit gesprek gaan dan naar Anthropic. Doorgaan?")) {
+  if (ai.betaald && !confirm("Claude costs a small amount per message. Your messages and the earlier part of this conversation will be sent to Anthropic. Continue?")) {
     $("ai").value = vorigeAi;
   }
   vorigeAi = $("ai").value;

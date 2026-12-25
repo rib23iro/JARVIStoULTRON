@@ -1,5 +1,5 @@
 <!--
-Hier komt informatie over je kledingmerk: naam, stijl, doelgroep, toon.
-Schrijf je tekst ONDER deze uitleg. Zolang er niets staat, gebruikt Ultron dit niet.
-Let op: praat je met Claude, dan gaat deze tekst mee naar Anthropic.
+Put information about your clothing brand here: name, style, audience, tone.
+Write your text BELOW this explanation. While it is empty, Ultron does not use it.
+Note: if you talk to Claude, this text is sent to Anthropic.
 -->

@@ -15,7 +15,7 @@ def paneel(titel: str, regels: list[dict], vorm: str = "lijst", agent: bool = Fa
 
 
 def regel(naam: str, waarde: str = "", stand: str = "", deel: float | None = None,
-          gesprek_id: int | None = None) -> dict:
+          gesprek_id: int | None = None, link: str | None = None) -> dict:
     """stand: kleur van het bolletje. deel: 0-100 voor een meter of balk.
-    gesprek_id: maakt de regel aanklikbaar."""
-    return {"naam": naam, "waarde": waarde, "stand": stand, "deel": deel, "gesprek_id": gesprek_id}
+    gesprek_id of link (een adres op Ultron zelf): maakt de regel aanklikbaar."""
+    return {"naam": naam, "waarde": waarde, "stand": stand, "deel": deel, "gesprek_id": gesprek_id, "link": link}

@@ -75,7 +75,7 @@ const Stem = (() => {
       const uitkomst = await r.json();
       if (mijn !== ronde) return;
       if (r.status === 401) return toonLogin();
-      if (!r.ok) throw new Error(uitkomst.detail || uitkomst.fout || "Het luisteren lukte niet.");
+      if (!r.ok) throw new Error(uitkomst.detail || uitkomst.fout || "Listening failed.");
       probleem = "";
       if (uitkomst.gewekt || uitkomst.tekst) { laatst = Date.now(); vrijTot = 0; }
       if (uitkomst.afscheid) {
@@ -89,7 +89,7 @@ const Stem = (() => {
       }
     } catch (fout) {
       if (mijn !== ronde) return;
-      probleem = fout instanceof TypeError ? "Geen verbinding met Ultron. Is hij gestart?" : fout.message;
+      probleem = fout instanceof TypeError ? "No connection to Ultron. Is it running?" : fout.message;
     }
     begin();
     doof = false;
@@ -125,7 +125,7 @@ const Stem = (() => {
   async function beantwoord(nieuweVraag) {
     const mijn = ronde;
     toonGesprek(nieuweVraag, "");
-    stand("Even denken…", "denkt");
+    stand("Thinking…", "denkt");
     while (bezig) {  // het vorige antwoord wordt nog afgerond
       await new Promise((r) => setTimeout(r, 100));
       if (mijn !== ronde) return;
@@ -182,7 +182,7 @@ const Stem = (() => {
       const geluid = await ophalen;
       if (!geluid || mijn !== ronde) return;
       praat = true;
-      stand("Ultron praat", "spreekt");
+      stand("Ultron is speaking", "spreekt");
       await new Promise((af) => {
         speelt = ctx.createBufferSource();
         speelt.buffer = geluid;
@@ -230,11 +230,11 @@ const Stem = (() => {
     document.documentElement.style.setProperty("--geluid", 0);
     document.querySelectorAll(".microfoon").forEach((knop) => {
       knop.setAttribute("aria-pressed", modus !== "uit");
-      knop.textContent = modus === "uit" ? "Microfoon uit" : "Microfoon aan";
+      knop.textContent = modus === "uit" ? "Microphone off" : "Microphone on";
     });
     const ring = bezig ? "denkt" : magVrij() ? "luistert" : "rust";
     document.body.classList.toggle("stem-probleem", Boolean(probleem));
-    stand(probleem || (modus === "uit" ? "" : magVrij() ? "Ik luister…" : modus === "gesprek" ? "Begin je vraag met \"Ultron\"" : "Zeg \"Hey Ultron\""), ring);
+    stand(probleem || (modus === "uit" ? "" : magVrij() ? "Listening…" : modus === "gesprek" ? "Start your question with \"Ultron\"" : "Say \"Hey Ultron\""), ring);
   }
 
   function uit(reden = "") {
@@ -260,7 +260,7 @@ const Stem = (() => {
       if (mijn === sessie) laatLos = los; else los();
     })).catch(() => {
       if (mijn !== sessie) return;
-      uit("Ultron luistert in een ander tabblad.");
+      uit("Ultron is listening in another tab.");
       overgenomen = true;
     });
   }
@@ -271,7 +271,7 @@ const Stem = (() => {
     await probeer();
     if (ctx.state === "running" || mijn !== sessie) return;
     document.body.classList.add("stem-probleem");
-    stand("Je browser wil eerst één klik, waar dan ook op de pagina");
+    stand("Your browser needs one click first, anywhere on the page");
     await new Promise((af) => {
       const soorten = ["pointerdown", "keydown"];
       const kijk = () => {
@@ -292,9 +292,9 @@ const Stem = (() => {
     modus = "wacht";
     doof = true;
     toonStand();
-    stand("Even klaarzetten…");
+    stand("Getting ready…");
     try {
-      if (!navigator.mediaDevices) throw new Error("De microfoon werkt alleen via localhost of HTTPS.");
+      if (!navigator.mediaDevices) throw new Error("The microphone only works via localhost or HTTPS.");
       ctx ||= new AudioContext();
       ctx.resume();  // op een iPhone moet dit meteen bij de klik gebeuren
       const nieuweStroom = await navigator.mediaDevices.getUserMedia({
@@ -302,7 +302,7 @@ const Stem = (() => {
       });
       if (mijn !== sessie) { nieuweStroom.getTracks().forEach((t) => t.stop()); return; }
       stroom = nieuweStroom;
-      stroom.getTracks()[0].onended = () => { if (mijn === sessie) uit("De microfoon is losgekoppeld."); };
+      stroom.getTracks()[0].onended = () => { if (mijn === sessie) uit("The microphone was disconnected."); };
       pakBeurt(mijn);
       await wekGeluid(mijn);
       if (!ctx.metMicrofoon) { await ctx.audioWorklet.addModule("/microfoon.js"); ctx.metMicrofoon = true; }
@@ -322,8 +322,8 @@ const Stem = (() => {
     } catch (fout) {
       if (mijn !== sessie) return;
       uit({
-        NotAllowedError: "Geef je browser toestemming voor de microfoon en klik dan op \"Microfoon uit\".",
-        NotFoundError: "Er is geen microfoon gevonden.",
+        NotAllowedError: "Allow your browser to use the microphone, then click \"Microphone off\".",
+        NotFoundError: "No microphone was found.",
       }[fout.name] || fout.message);
     }
   }

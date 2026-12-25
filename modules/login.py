@@ -18,7 +18,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 COOKIE = "jarvis_sessie"
-OPENBAAR = {"/api/login", "/api/ingelogd"}
+# /api/whoop/callback controleert zelf een eenmalige code, zie modules/whoop.py.
+OPENBAAR = {"/api/login", "/api/ingelogd", "/api/whoop/callback"}
 MIN_LENGTE = 10
 
 STRUCTUUR = [
@@ -56,7 +57,7 @@ class Login:
     def stel_wachtwoord_in(self, wachtwoord: str) -> None:
         """Nieuw wachtwoord. Alle apparaten worden meteen uitgelogd."""
         if len(wachtwoord) < MIN_LENGTE:
-            raise ValueError(f"Kies een wachtwoord van minstens {MIN_LENGTE} tekens.")
+            raise ValueError(f"Choose a password of at least {MIN_LENGTE} characters.")
         zout = os.urandom(16)
         with self.opslag.verbinding() as db:
             db.execute("DELETE FROM login_sessies")
@@ -129,15 +130,15 @@ def start(jarvis) -> None:
     async def bewaker(request: Request, verder):
         host = request.headers.get("host", "").lower()
         if (urlsplit(f"//{host}").hostname or "") not in namen:
-            return JSONResponse({"fout": "Deze naam staat niet in toegestane_namen."}, 403)
+            return JSONResponse({"fout": "This name is not listed in toegestane_namen."}, 403)
         if request.method not in ("GET", "HEAD"):
             herkomst = request.headers.get("origin")
             if herkomst and urlsplit(herkomst).netloc.lower() != host:
-                return JSONResponse({"fout": "Verzoek van een andere website geweigerd."}, 403)
+                return JSONResponse({"fout": "Request from another website refused."}, 403)
         pad = request.url.path
         if pad.startswith("/api/") and pad not in OPENBAAR:
             if not login.is_geldig(request.cookies.get(COOKIE)):
-                return JSONResponse({"fout": "Log eerst in."}, 401)
+                return JSONResponse({"fout": "Log in first."}, 401)
         antwoord = await verder(request)
         # Gesprekken nooit bewaren; de pagina zelf altijd op een nieuwe versie controleren.
         antwoord.headers["Cache-Control"] = "no-store" if pad.startswith("/api/") else "no-cache"
@@ -159,9 +160,9 @@ def start(jarvis) -> None:
             if wacht:
                 minuten = -(-wacht // 60)
                 return JSONResponse(
-                    {"fout": f"Te veel foute pogingen. Probeer het over {minuten} min. opnieuw."}, 429
+                    {"fout": f"Too many wrong attempts. Try again in {minuten} min."}, 429
                 )
-            return JSONResponse({"fout": "Dat wachtwoord klopt niet."}, 401)
+            return JSONResponse({"fout": "That password is not correct."}, 401)
         # Via Tailscale (HTTPS) mag de cookie alleen versleuteld verstuurd worden.
         https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
         response.set_cookie(

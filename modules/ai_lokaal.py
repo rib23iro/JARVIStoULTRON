@@ -8,7 +8,7 @@ from kern.ai import AFGEKAPT, AIFout
 
 
 class LokaalModel:
-    label = "Lokaal (gratis)"
+    label = "Local (free)"
     betaald = False
 
     def __init__(self, model, adres, context_tokens, geschiedenis_tekens,
@@ -24,9 +24,9 @@ class LokaalModel:
             transport=transport,
             trust_env=False,
         )
-        self._niet_gestart = "Ollama draait niet. Open het programma Ollama op je Mac."
+        self._niet_gestart = "Ollama is not running. Open the Ollama app on your Mac."
         self._geen_model = (
-            f"Het model {model} is nog niet gedownload. Voer in Terminal uit: ollama pull {model}"
+            f"The model {model} is not downloaded yet. Run this in Terminal: ollama pull {model}"
         )
 
     async def status(self):
@@ -84,13 +84,13 @@ class LokaalModel:
                 if r.status_code == 404:
                     raise AIFout(self._geen_model)
                 if r.status_code != 200:
-                    raise AIFout(f"Het lokale model gaf een fout (code {r.status_code}).")
+                    raise AIFout(f"The local model returned an error (code {r.status_code}).")
                 async for regel in r.aiter_lines():
                     if not regel.strip():
                         continue
                     deel = json.loads(regel)
                     if deel.get("error"):
-                        raise AIFout(f"Het lokale model gaf een fout: {deel['error']}")
+                        raise AIFout(f"The local model returned an error: {deel['error']}")
                     if tekst := deel.get("message", {}).get("content"):
                         yield tekst
                     if deel.get("done"):
@@ -100,11 +100,11 @@ class LokaalModel:
         except httpx2.ConnectError as fout:
             raise AIFout(self._niet_gestart) from fout
         except httpx2.TimeoutException as fout:
-            raise AIFout("Het lokale model deed er te lang over.") from fout
+            raise AIFout("The local model took too long.") from fout
         except (httpx2.HTTPError, ValueError) as fout:
-            raise AIFout("De verbinding met het lokale model viel weg.") from fout
+            raise AIFout("The connection to the local model was lost.") from fout
         if not compleet:
-            raise AIFout("Het lokale model stopte halverwege.")
+            raise AIFout("The local model stopped halfway.")
 
 
 def start(jarvis) -> None:

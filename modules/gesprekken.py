@@ -60,7 +60,7 @@ def systeemtekst(inst, gesproken: bool = False, agenten: dict | None = None) -> 
 def kies_geschiedenis(berichten: list[dict], max_tekens: int) -> list[dict]:
     """De nieuwste berichten die passen. Begint altijd met een bericht van de gebruiker."""
     if len(berichten[-1]["content"]) > max_tekens:
-        raise AIFout(f"Je bericht is te lang voor dit model (maximaal {max_tekens} tekens).")
+        raise AIFout(f"Your message is too long for this model (at most {max_tekens} characters).")
     gekozen, totaal = [], 0
     for bericht in reversed(berichten):
         totaal += len(bericht["content"])
@@ -89,6 +89,7 @@ class NieuwBericht(BaseModel):
 class Lopend:
     def __init__(self):
         self.tekst = ""
+        self.bewaar = None  # gezet als het antwoord zelf niet bewaard mag worden
         self.wachtrij = asyncio.Queue()
         self.taak = None
 
@@ -101,7 +102,7 @@ def start(jarvis) -> None:
     def zoek(db, gesprek_id):
         rij = db.execute("SELECT * FROM gesprekken WHERE id = ?", (gesprek_id,)).fetchone()
         if rij is None:
-            raise HTTPException(404, "Dit gesprek bestaat niet (meer).")
+            raise HTTPException(404, "This conversation does not exist (any more).")
         return rij
 
     def voeg_toe(db, gesprek_id, rol, tekst, ai, bron=None):
@@ -122,6 +123,7 @@ def start(jarvis) -> None:
             rijen = [dict(r) for r in rijen]
             if gedaan := await voer_uit(jarvis.agenten, rijen, ai):
                 bron, bezig.tekst = gedaan
+                bezig.bewaar = getattr(bezig.tekst, "bewaar", None)
                 bezig.wachtrij.put_nowait({"bron": bron, "stuk": bezig.tekst})
                 return
             berichten = kies_geschiedenis(rijen, ai.geschiedenis_tekens)
@@ -132,16 +134,16 @@ def start(jarvis) -> None:
                 bezig.tekst += eerlijk
                 bezig.wachtrij.put_nowait({"stuk": eerlijk})
             if not bezig.tekst.strip():
-                raise AIFout("Er kwam een leeg antwoord terug.")
+                raise AIFout("An empty answer came back.")
         except AIFout as fout:
             bezig.wachtrij.put_nowait({"fout": str(fout)})
         except Exception:
             log.exception("Onverwachte fout bij het antwoorden")
-            bezig.wachtrij.put_nowait({"fout": "Er ging iets onverwachts mis. Kijk in het Terminal-venster."})
+            bezig.wachtrij.put_nowait({"fout": "Something unexpected went wrong. Look at the Terminal window."})
         finally:
             if bezig.tekst.strip():  # ook een half of gestopt antwoord bewaren
                 with opslag.verbinding() as db:
-                    voeg_toe(db, gesprek_id, "assistant", bezig.tekst, ai_naam, bron)
+                    voeg_toe(db, gesprek_id, "assistant", bezig.bewaar or bezig.tekst, ai_naam, bron)
 
     async def stop(gesprek_id):
         if bezig := lopend.get(gesprek_id):
@@ -157,9 +159,9 @@ def start(jarvis) -> None:
             recent = db.execute(
                 "SELECT id, titel, gewijzigd FROM gesprekken ORDER BY gewijzigd DESC, id DESC LIMIT 3"
             ).fetchall()
-        return paneel("Gesprekken", [
-            regel("Totaal bewaard", str(aantal)),
-            regel("Jouw vragen vandaag", str(vandaag)),
+        return paneel("Conversations", [
+            regel("Total saved", str(aantal)),
+            regel("Your questions today", str(vandaag)),
             *(regel(g["titel"], f"{datetime.fromisoformat(g['gewijzigd']):%d-%m %H:%M}", gesprek_id=g["id"])
               for g in recent),
         ])
@@ -217,9 +219,9 @@ def start(jarvis) -> None:
     @app.post("/api/berichten")
     async def verstuur(nieuw: NieuwBericht):
         if nieuw.ai not in jarvis.ai:
-            raise HTTPException(400, "Deze AI-module staat uit of kon niet starten.")
+            raise HTTPException(400, "This AI module is switched off or could not start.")
         if nieuw.gesprek_id in lopend:
-            raise HTTPException(409, "Ultron is nog bezig met het vorige antwoord.")
+            raise HTTPException(409, "Ultron is still working on the previous answer.")
         tekst = nieuw.tekst.strip()
         with opslag.verbinding() as db:
             if nieuw.opnieuw:
@@ -228,10 +230,10 @@ def start(jarvis) -> None:
                     "SELECT rol FROM berichten WHERE gesprek_id = ? ORDER BY id DESC", (gesprek["id"],)
                 ).fetchone()
                 if laatste is None or laatste["rol"] != "user":
-                    raise HTTPException(409, "Deze vraag is al beantwoord.")
+                    raise HTTPException(409, "This question has already been answered.")
             else:
                 if not tekst:
-                    raise HTTPException(400, "Typ eerst een bericht.")
+                    raise HTTPException(400, "Type a message first.")
                 if nieuw.gesprek_id is None:
                     kop = " ".join(tekst.split())
                     titel = kop if len(kop) <= 48 else kop[:47].rstrip() + "…"

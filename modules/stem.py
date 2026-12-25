@@ -86,7 +86,7 @@ class Luisteraar:
         self._slot = threading.Lock()  # één opname tegelijk
 
     def reden(self) -> str | None:
-        return None if self.pad.exists() else "Het spraakmodel ontbreekt. Start Ultron opnieuw met start.command."
+        return None if self.pad.exists() else "The speech model is missing. Start Ultron again with start.command."
 
     def laad(self) -> None:
         with self._slot:
@@ -123,7 +123,7 @@ class Spreker:
         self._slot = threading.Lock()
 
     def reden(self) -> str | None:
-        return None if shutil.which("say") else "Praten werkt alleen op een Mac."
+        return None if shutil.which("say") else "Speaking only works on a Mac."
 
     def spreek(self, tekst: str) -> bytes:
         with tempfile.TemporaryDirectory() as map_:
@@ -135,9 +135,9 @@ class Spreker:
                     input=tekst.encode(), capture_output=True, timeout=30,
                 )
             except (OSError, subprocess.TimeoutExpired) as fout:
-                raise RuntimeError("De stem van je Mac reageert niet.") from fout
+                raise RuntimeError("The voice of your Mac is not responding.") from fout
             if klaar.returncode or not pad.exists():
-                raise RuntimeError(f"De stem '{self.stem}' werkt niet. Controleer [stem] in instellingen.ini.")
+                raise RuntimeError(f"The voice '{self.stem}' is not working. Check [stem] in instellingen.ini.")
             return pad.read_bytes()
 
 
@@ -169,7 +169,7 @@ def start(jarvis) -> None:
     logging.getLogger("pywhispercpp").setLevel(logging.WARNING)
     taal = inst.tekst("stem", "taal").lower()
     if taal not in ("auto", "en", "nl"):
-        raise InstellingFout(f"'taal' onder [stem] moet auto, en of nl zijn, maar er staat '{taal}'.")
+        raise InstellingFout(f"'taal' under [stem] must be auto, en or nl, but it says '{taal}'.")
     altijd_naam = inst.aan("stem", "altijd_naam")
     minuten = inst.getal("stem", "gesprek_minuten")
     naam = inst.tekst("algemeen", "naam")
@@ -180,8 +180,8 @@ def start(jarvis) -> None:
     tegelijk = asyncio.Semaphore(2)
 
     def info_paneel():
-        delen = [("Luisteren", luisteraar, "Klaar, op je eigen Mac"), ("Praten", spreker, spreker.stem)]
-        return paneel("Stem", [
+        delen = [("Listening", luisteraar, "Ready, on your own Mac"), ("Speaking", spreker, spreker.stem)]
+        return paneel("Voice", [
             regel(naam, deel.reden() or goed, FOUT if deel.reden() else GOED) for naam, deel, goed in delen
         ])
 
@@ -207,9 +207,9 @@ def start(jarvis) -> None:
         async for stuk in request.stream():
             geluid += stuk
             if len(geluid) > MAX_BYTES:
-                raise HTTPException(413, "Dat was te lang. Praat maximaal 30 seconden achter elkaar.")
+                raise HTTPException(413, "That was too long. Speak for at most 30 seconds at a time.")
         if len(geluid) % 2:
-            raise HTTPException(400, "Dit is geen geldige opname.")
+            raise HTTPException(400, "This is not a valid recording.")
         if spreker.hoorde_zichzelf(len(geluid) / 2 / RITME):  # een herinnering is geen vraag
             return {"tekst": "", "gewekt": False, "afscheid": ""}
         tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""

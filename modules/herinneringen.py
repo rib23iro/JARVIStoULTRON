@@ -229,7 +229,7 @@ def start(jarvis) -> None:
     h = jarvis.herinneringen = Herinneringen(jarvis.opslag)
 
     jarvis.agenten["herinneringen"] = Agent(
-        label="Herinneringen",
+        label="Reminders",
         kan='Reminders at one moment: "Remind me at five to call Sam", "What are my reminders?", '
             '"Cancel the reminder to call Sam". Repeating reminders are not possible.',
         direct=h.direct,
@@ -243,12 +243,12 @@ def start(jarvis) -> None:
 
     def info_paneel():
         nu = h.klok()
-        regels = [regel(r["tekst"], "Nu", LET_OP) for r in h.ongezien()[-3:]]
+        regels = [regel(r["tekst"], "Now", LET_OP) for r in h.ongezien()[-3:]]
         for r in h.komend()[:5]:
             m = datetime.fromisoformat(r["moment"])
-            dag = "Vandaag" if m.date() == nu.date() else f"{m:%d-%m}"
-            regels.append(regel(r["tekst"], f"{dag} om {m:%H:%M}", GOED))
-        return paneel("Herinneringen", regels or [regel("Geen herinneringen", 'Zeg: "Remind me at five to..."', UIT)],
+            dag = "Today" if m.date() == nu.date() else f"{m:%d-%m}"
+            regels.append(regel(r["tekst"], f"{dag} at {m:%H:%M}", GOED))
+        return paneel("Reminders", regels or [regel("No reminders", 'Say: "Remind me at five to..."', UIT)],
                       agent=True)
 
     jarvis.panelen["herinneringen"] = info_paneel

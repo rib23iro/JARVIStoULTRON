@@ -17,7 +17,7 @@ def main() -> None:
     doel = inst.datamap / "modellen" / "ggml-base.bin"
     if doel.exists() or not inst.aan("modules", "stem"):
         return
-    print("Eenmalig het spraakmodel ophalen (150 MB)...")
+    print("Downloading the speech model, once only (150 MB)...")
     doel.parent.mkdir(parents=True, exist_ok=True)
     tijdelijk = doel.with_suffix(".bezig")
     controle = hashlib.sha256()
@@ -28,7 +28,7 @@ def main() -> None:
             f.write(stuk)
     if controle.hexdigest() != CONTROLE:
         tijdelijk.unlink()
-        sys.exit("Het spraakmodel kwam beschadigd binnen en is niet gebruikt.")
+        sys.exit("The speech model arrived damaged and was not used.")
     tijdelijk.replace(doel)
 
 
@@ -36,4 +36,4 @@ if __name__ == "__main__":
     try:
         main()
     except (httpx2.HTTPError, OSError, InstellingFout) as fout:
-        sys.exit(f"Spraakmodel ophalen lukte niet ({fout}). Typen werkt wel; praten nog niet.")
+        sys.exit(f"Downloading the speech model failed ({fout}). Typing works; talking does not yet.")

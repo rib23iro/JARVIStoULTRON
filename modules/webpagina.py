@@ -19,8 +19,8 @@ def _kies(inst, naam: str, keuzes: dict) -> str:
     waarde = inst.tekst("uiterlijk", naam).lower()
     if waarde not in keuzes:
         raise InstellingFout(
-            f"'{naam}' onder [uiterlijk] moet een van deze zijn: {', '.join(keuzes)}. "
-            f"Er staat '{waarde}'."
+            f"'{naam}' under [uiterlijk] must be one of: {', '.join(keuzes)}. "
+            f"It says '{waarde}'."
         )
     return keuzes[waarde]
 

@@ -1,7 +1,7 @@
 # Ultron
 
 Persoonlijke AI-assistent die lokaal op een Mac draait. De eigenaar is beginner en
-programmeert niet: leg alles uit in gewone taal, in het Nederlands, stap voor stap.
+programmeert niet: leg alles uit in gewone taal, in het Engels, stap voor stap.
 
 Het project heette eerst Jarvis. De eigenaar noemt hem nu Ultron. Intern blijven de oude namen
 bestaan (`kern/jarvis.py`, de variabele `jarvis`, `data/jarvis.db`, de cookie, de projectmap): zo
@@ -17,7 +17,9 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] Gratis lokale stem met "Hey Ultron", zonder knoppen (Whisper en de stem van macOS)
 - [ ] De eigenaar heeft de stem met een echte microfoon geprobeerd
 - [x] Agentsysteem en eenmalige herinneringen, hardop en met een melding
-- [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 3. Whoop, 4. Shopify (alleen lezen),
+- [x] Whoop-agent (alleen lezen), getest met een nagebootste WHOOP
+- [ ] De eigenaar heeft Whoop echt gekoppeld (sleutels in `.env`, dan "Connect Whoop" op het infoscherm)
+- [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 4. Shopify (alleen lezen),
       5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
 - [ ] Later, nog NIET bouwen: planning/agenda, herhalende herinneringen, oproepen beantwoorden (voorbeeld van de eigenaar)
 
@@ -52,6 +54,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/infoscherm.py`, `systeem.py` | Infoscherm en computermeters, ook uit te zetten |
 | `modules/stem.py` | Luisteren en praten, ook uit te zetten. `stem_model.py` haalt het model op |
 | `modules/herinneringen.py`, `web/herinneringen.js` | De agent voor herinneringen, ook uit te zetten |
+| `modules/whoop.py` | De agent voor Whoop: herstel, slaap, inspanning. Alleen lezen, ook uit te zetten |
 | `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Ultron" en voorlezen in de browser |
 | `web/` | De webpagina, zonder bouwstap |
 | `data/` | Gegevens en back-ups. Niet in git |
@@ -77,8 +80,9 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 
 - Eerst een plan in gewone taal en akkoord, dan pas bouwen. Kies de eenvoudigste techniek.
 - Na elke wijziging alle tests draaien. Na elke werkende stap een git-commit met een
-  duidelijke Nederlandse omschrijving.
-- Ultron antwoordt in het Engels. De pagina, meldingen, uitleg en commits zijn Nederlands.
+  duidelijke Engelse omschrijving.
+- Alles wat de eigenaar ziet is Engels (wens van de eigenaar, 2026-12-25): antwoorden, pagina, meldingen,
+  uitleg in instellingenbestanden en commits. Namen van instellingen, bestanden en code blijven Nederlands.
 - Het gratis model is de standaard. Nooit vanzelf overschakelen naar een betaald model.
 - Claude: de prijs van elk model staat onder `[ai_claude_prijzen]`; de maandlimiet rekent
   ermee. Het is een schatting, het echte bedrag staat in de Claude Console.
@@ -108,13 +112,27 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   pagina open is. "Hey Ultron" opent het infoscherm. Daar moet elke vraag met "Ultron" beginnen, want de
   eigenaar belt tegelijk met vrienden; al het andere wordt genegeerd en vergeten. Alleen na een kale
   "Ultron" (piepje) mag de vraag er 8 seconden zonder naam achteraan. Het scherm sluit na
-  "Ultron, that's all" of na `gesprek_minuten` zonder vraag. Met `altijd_naam = uit` is de naam daar niet nodig. "Microfoon aan/uit" is er alleen voor privacy.
+  "Ultron, that's all" of na `gesprek_minuten` zonder vraag. Met `altijd_naam = uit` is de naam daar niet nodig. "Microphone on/off" is er alleen voor privacy.
 - Eén tabblad tegelijk heeft de microfoon (Web Locks); het nieuwste wint.
 - De standaardbrowser van de eigenaar is Safari. Daar is dit niet automatisch te testen; getest in Edge.
 - Tests gebruiken `tests/proefconfig/`, niet `config/`. Zet een nieuwe instelling in allebei.
 - De login is met opzet niet uit te zetten.
 - De service worker bewaart alleen de lege app, nooit gesprekken. Komt er een bestand bij
   in `web/`, zet het dan in `sw.js` en verhoog het nummer in `OPSLAG`.
+
+## Whoop
+
+- Koppelen: eigen app op developer-dashboard.whoop.com, `WHOOP_CLIENT_ID` en `WHOOP_CLIENT_SECRET` in `.env`,
+  als redirect URL de waarde van `terugadres` onder `[whoop]`, rechten read:recovery, read:sleep,
+  read:cycles (en offline). Of WHOOP een `http://localhost`-adres aanneemt is niet gedocumenteerd. Kan
+  alleen `https`: zet dat in de app en bij `terugadres`, en verander na het inloggen in de adresbalk
+  `https` in `http`.
+- `/api/whoop/callback` is met opzet zonder login (de cookie komt niet mee vanaf WHOOP); de eenmalige
+  `state` beschermt het.
+- Voorwaarden van WHOOP: geen blijvende kopieën en niet gebruiken voor AI. Daarom geen geschiedenis of
+  trends, cijfers alleen 5 minuten in het geheugen, en antwoorden met cijfers (`NietBewaren`) komen niet in
+  het gesprek en niet bij het AI-model. Verander dat niet zonder akkoord van de eigenaar. Ook geen advies geven.
+- Gratis, maar een WHOOP-abonnement is nodig. De toegangssleutel staat in `data/whoop.json`.
 
 ## Verhuizen naar een server
 

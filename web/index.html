@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -56,46 +56,46 @@
   <main id="login" hidden>
     <div class="ring" aria-hidden="true"></div>
     <form id="login-form">
-      <h1 class="verborgen">Inloggen bij Ultron</h1>
+      <h1 class="verborgen">Log in to Ultron</h1>
       <input type="text" name="username" value="jarvis" autocomplete="username" hidden>
-      <label for="wachtwoord">Wachtwoord</label>
+      <label for="wachtwoord">Password</label>
       <input id="wachtwoord" type="password" autocomplete="current-password" required>
       <p id="login-fout" class="fout" role="alert"></p>
-      <button class="hoofdknop">Inloggen</button>
+      <button class="hoofdknop">Log in</button>
     </form>
   </main>
 
   <div id="jarvis" hidden>
     <div id="meldingen" role="alert"></div>
-    <aside id="zijbalk" aria-label="Eerdere gesprekken" inert>
-      <button id="nieuw" class="hoofdknop">Nieuw gesprek</button>
+    <aside id="zijbalk" aria-label="Earlier conversations" inert>
+      <button id="nieuw" class="hoofdknop">New conversation</button>
       <nav id="lijst"></nav>
-      <button id="snel-backup" class="stil">Back-up maken</button>
+      <button id="snel-backup" class="stil">Make backup</button>
       <p id="snel-melding" role="status"></p>
-      <button id="uitloggen" class="stil">Uitloggen</button>
+      <button id="uitloggen" class="stil">Log out</button>
     </aside>
     <div id="waas" hidden></div>
 
     <main id="chat">
       <header>
         <h1 id="titel"></h1>
-        <button class="schakelaar microfoon" aria-pressed="false">Microfoon uit</button>
+        <button class="schakelaar microfoon" aria-pressed="false">Microphone off</button>
         <select id="ai" aria-label="AI-model"></select>
       </header>
       <p id="melding" role="status" hidden></p>
       <div id="kern">
-        <button id="ring-knop" class="ring-knop" aria-label="Infoscherm openen, of Ultron onderbreken"><div class="ring"></div></button>
+        <button id="ring-knop" class="ring-knop" aria-label="Open the info screen, or interrupt Ultron"><div class="ring"></div></button>
         <p id="stem-stand" role="status"></p>
       </div>
       <div id="berichten" aria-live="polite"></div>
       <form id="invoer">
-        <textarea id="tekst" rows="1" placeholder="Praat met Ultron" aria-label="Bericht aan Ultron" maxlength="40000"></textarea>
-        <button id="verstuur" class="hoofdknop">Verstuur</button>
+        <textarea id="tekst" rows="1" placeholder="Talk to Ultron" aria-label="Message to Ultron" maxlength="40000"></textarea>
+        <button id="verstuur" class="hoofdknop">Send</button>
         <button id="stop" class="hoofdknop" type="button" hidden>Stop</button>
       </form>
       <nav id="dok" aria-label="Menu">
-        <button id="nieuw-onder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nieuw</button>
-        <button id="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Gesprekken</button>
+        <button id="nieuw-onder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
+        <button id="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Chats</button>
         <button id="naar-info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg>Info</button>
       </nav>
     </main>
@@ -103,21 +103,21 @@
     <main id="info" hidden>
       <header>
         <div id="info-knoppen">
-          <button id="naar-chat" class="hoofdknop">Startscherm</button>
-          <button id="snel-nieuw" class="schakelaar-los">Typen</button>
-          <button id="snel-gesprekken" class="schakelaar-los">Gesprekken</button>
+          <button id="naar-chat" class="hoofdknop">Home</button>
+          <button id="snel-nieuw" class="schakelaar-los">Type</button>
+          <button id="snel-gesprekken" class="schakelaar-los">Chats</button>
         </div>
         <div id="info-klok"><strong id="info-tijd"></strong><span id="info-datum"></span></div>
         <div id="info-kant">
           <p id="info-stand" role="status"></p>
-          <button class="schakelaar microfoon" aria-pressed="false">Microfoon uit</button>
+          <button class="schakelaar microfoon" aria-pressed="false">Microphone off</button>
         </div>
       </header>
       <div id="info-boven">
         <div id="info-links"></div>
         <div id="info-midden">
           <h1 class="verborgen">Ultron</h1>
-          <button id="info-ring" class="ring-knop" aria-label="Ultron onderbreken"><div class="ring"></div></button>
+          <button id="info-ring" class="ring-knop" aria-label="Interrupt Ultron"><div class="ring"></div></button>
           <div id="info-gesprek">
             <p id="info-stem" role="status"></p>
             <p id="info-vraag"></p>

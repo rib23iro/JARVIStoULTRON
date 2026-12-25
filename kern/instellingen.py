@@ -19,11 +19,11 @@ class Instellingen:
         self._ini.BOOLEAN_STATES = JA_NEE
         pad = self.configmap / "instellingen.ini"
         if not pad.exists():
-            raise InstellingFout(f"Het bestand {pad} ontbreekt.")
+            raise InstellingFout(f"The file {pad} is missing.")
         try:
             self._ini.read(pad, encoding="utf-8")
         except configparser.Error as fout:
-            raise InstellingFout(f"instellingen.ini is niet leesbaar: {fout}") from fout
+            raise InstellingFout(f"instellingen.ini cannot be read: {fout}") from fout
         self._geheimen = self._lees_env(self.basismap / ".env")
 
     def tekst(self, groep: str, naam: str) -> str:
@@ -31,7 +31,7 @@ class Instellingen:
             return self._ini.get(groep, naam).strip()
         except configparser.Error:
             raise InstellingFout(
-                f"In instellingen.ini ontbreekt '{naam}' onder [{groep}]."
+                f"instellingen.ini is missing '{naam}' under [{groep}]."
             ) from None
 
     def getal(self, groep: str, naam: str, soort=int):
@@ -43,14 +43,14 @@ class Instellingen:
             return getal
         except ValueError:
             raise InstellingFout(
-                f"'{naam}' onder [{groep}] moet een getal zijn, maar er staat '{waarde}'."
+                f"'{naam}' under [{groep}] must be a number, but it says '{waarde}'."
             ) from None
 
     def aan(self, groep: str, naam: str) -> bool:
         waarde = self.tekst(groep, naam).lower()
         if waarde not in JA_NEE:
             raise InstellingFout(
-                f"'{naam}' onder [{groep}] moet 'aan' of 'uit' zijn, maar er staat '{waarde}'."
+                f"'{naam}' under [{groep}] must be 'aan' (on) or 'uit' (off), but it says '{waarde}'."
             )
         return JA_NEE[waarde]
 

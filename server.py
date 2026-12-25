@@ -22,8 +22,8 @@ def veilig_adres(adres: str) -> str:
     except ValueError:
         pass
     raise InstellingFout(
-        f"Het serveradres '{adres}' is geweigerd: Ultron luistert alleen op 127.0.0.1. "
-        "Gebruik Tailscale Serve voor toegang vanaf je telefoon."
+        f"The server address '{adres}' was refused: Ultron only listens on 127.0.0.1. "
+        "Use Tailscale Serve for access from your phone."
     )
 
 
@@ -35,14 +35,14 @@ def main() -> None:
         adres = veilig_adres(jarvis.instellingen.tekst("server", "adres"))
         poort = jarvis.instellingen.getal("server", "poort")
     except (InstellingFout, RuntimeError) as fout:
-        sys.exit(f"\nUltron kan niet starten: {fout}\n")
+        sys.exit(f"\nUltron cannot start: {fout}\n")
     if not jarvis.login.heeft_wachtwoord():
-        sys.exit("\nStel eerst een wachtwoord in: start Ultron met start.command.\n")
+        sys.exit("\nSet a password first: start Ultron with start.command.\n")
     with socket.socket() as proef:
         if proef.connect_ex((adres, poort)) == 0:
-            sys.exit(f"\nPoort {poort} is al in gebruik. Draait Ultron misschien al in een ander venster?\n")
-    print(f"\n  Ultron draait op  http://localhost:{poort}")
-    print("  Laat dit venster open. Stoppen: druk op Control + C.\n")
+            sys.exit(f"\nPort {poort} is already in use. Is Ultron maybe already running in another window?\n")
+    print(f"\n  Ultron is running at  http://localhost:{poort}")
+    print("  Leave this window open. To stop: press Control + C.\n")
     uvicorn.run(jarvis.app, host=adres, port=poort, log_level="warning", timeout_graceful_shutdown=3)
 
 

@@ -104,7 +104,7 @@ def test_spreken(client):
 
 def test_ontbrekend_model_en_uitzetten(maak_client, wijzig):
     client = maak_client()
-    assert "spraakmodel ontbreekt" in client.get("/api/stem").json()["reden"]
+    assert "speech model is missing" in client.get("/api/stem").json()["reden"]
     assert client.post("/api/stem/luister", content=b"\0\0").status_code == 503
     wijzig("stem = aan", "stem = uit")
     assert maak_client().get("/api/stem").status_code == 404

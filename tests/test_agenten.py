@@ -50,7 +50,7 @@ def test_model_zonder_keuze_functie_en_lange_tekst():
 def test_kapotte_agent_doet_niet_alsof():
     def kapot(_):
         raise RuntimeError("stuk")
-    with pytest.raises(AIFout, match="Thee kon dit niet uitvoeren"):
+    with pytest.raises(AIFout, match="Thee agent could not do this"):
         vraag("tea", agent(doe=kapot), Kiezer("make_tea"))
 
 

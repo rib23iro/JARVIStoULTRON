@@ -25,19 +25,19 @@ def start(jarvis) -> None:
         for ai, reden in zip(ais, redenen):
             # Betaalde AI is een extraatje: die niet gebruiken is geen storing.
             stand = GOED if reden is None else UIT if ai.betaald else FOUT
-            regels.append(regel(ai.label, reden or "Klaar voor gebruik", stand))
-        return paneel("AI-status", regels or [regel("Er staat geen AI-module aan", stand=FOUT)])
+            regels.append(regel(ai.label, reden or "Ready to use", stand))
+        return paneel("AI status", regels or [regel("No AI module is switched on", stand=FOUT)])
 
     def meldingen():
-        regels = [regel(f"Module {n} werkt niet", f, FOUT) for n, f in jarvis.modulefouten.items()]
+        regels = [regel(f"Module {n} is not working", f, FOUT) for n, f in jarvis.modulefouten.items()]
         if not regels:
-            regels.append(regel("Alle modules draaien", ", ".join(jarvis.geladen), GOED))
+            regels.append(regel("All modules are running", ", ".join(jarvis.geladen), GOED))
         laatste = opslag.laatste_backup()
         regels.append(
-            regel("Laatste back-up", f"{laatste:%d-%m-%Y om %H:%M}", GOED) if laatste
-            else regel("Laatste back-up", "Nog geen back-up gemaakt", UIT)
+            regel("Last backup", f"{laatste:%d-%m-%Y at %H:%M}", GOED) if laatste
+            else regel("Last backup", "No backup made yet", UIT)
         )
-        return paneel("Meldingen", regels)
+        return paneel("Alerts", regels)
 
     jarvis.panelen["ai"] = ai_status
     jarvis.panelen["meldingen"] = meldingen
@@ -49,7 +49,7 @@ def start(jarvis) -> None:
                 resultaat = await resultaat
         except Exception:  # een kapot paneel mag de andere niet meenemen
             log.exception("Paneel %s werkt niet", naam)
-            resultaat = paneel(naam.capitalize(), [regel("Gegevens zijn nu niet beschikbaar", stand=FOUT)])
+            resultaat = paneel(naam.capitalize(), [regel("Data is not available right now", stand=FOUT)])
         return {"naam": naam, **resultaat}
 
     @jarvis.app.get("/api/info")

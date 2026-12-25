@@ -43,11 +43,11 @@ def test_begrijpelijke_fouten():
     def weg(verzoek):
         raise httpx2.ConnectError("weg")
 
-    with pytest.raises(AIFout, match="Ollama draait niet"):
+    with pytest.raises(AIFout, match="Ollama is not running"):
         verzamel(model(weg))
     with pytest.raises(AIFout, match="ollama pull llama3.2:3b"):
         verzamel(model(lambda v: httpx2.Response(404)))
-    with pytest.raises(AIFout, match="halverwege"):
+    with pytest.raises(AIFout, match="halfway"):
         verzamel(model(lambda v: regels({"message": {"content": "Half"}})))
 
 
@@ -55,7 +55,7 @@ def test_status():
     klaar = model(lambda v: httpx2.Response(200, json={"models": [{"name": "llama3.2:3b"}]}))
     leeg = model(lambda v: httpx2.Response(200, json={"models": []}))
     assert asyncio.run(klaar.status()) is None
-    assert "nog niet gedownload" in asyncio.run(leeg.status())
+    assert "not downloaded yet" in asyncio.run(leeg.status())
 
 
 def test_functie_kiezen():

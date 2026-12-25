@@ -11,19 +11,19 @@ def main() -> None:
     login = bouw(Path(__file__).resolve().parent).login
     if "--alleen-eerste-keer" in sys.argv and login.heeft_wachtwoord():
         return
-    print("\nKies een wachtwoord voor Ultron (minstens 10 tekens).")
-    print("Tijdens het typen zie je niets verschijnen. Dat hoort zo.\n")
+    print("\nChoose a password for Ultron (at least 10 characters).")
+    print("Nothing appears while you type. That is normal.\n")
     while True:
-        een = getpass.getpass("Nieuw wachtwoord: ")
-        if een != getpass.getpass("Nog een keer:     "):
-            print("Dat was niet twee keer hetzelfde. Probeer het opnieuw.\n")
+        een = getpass.getpass("New password: ")
+        if een != getpass.getpass("Once more:    "):
+            print("Those two did not match. Try again.\n")
             continue
         try:
             login.stel_wachtwoord_in(een)
         except ValueError as fout:
             print(f"{fout}\n")
             continue
-        print("\nHet wachtwoord is ingesteld.")
+        print("\nThe password has been set.")
         return
 
 
@@ -31,4 +31,4 @@ if __name__ == "__main__":
     try:
         main()
     except (KeyboardInterrupt, EOFError):
-        sys.exit("\nGestopt. Er is niets gewijzigd.")
+        sys.exit("\nStopped. Nothing was changed.")

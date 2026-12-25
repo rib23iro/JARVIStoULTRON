@@ -2,7 +2,7 @@ def test_meters_liggen_tussen_0_en_100(maak_client):
     client = maak_client()
     meters = client.jarvis.panelen["systeem"]()
     assert meters["vorm"] == "meters"
-    assert [r["naam"] for r in meters["regels"]] == ["Processor", "Geheugen", "Schijf"]
+    assert [r["naam"] for r in meters["regels"]] == ["Processor", "Memory", "Disk"]
     assert all(0 <= r["deel"] <= 100 for r in meters["regels"])
 
 
