@@ -56,3 +56,14 @@ def test_status():
     leeg = model(lambda v: httpx2.Response(200, json={"models": []}))
     assert asyncio.run(klaar.status()) is None
     assert "nog niet gedownload" in asyncio.run(leeg.status())
+
+
+def test_functie_kiezen():
+    def kiest(*namen):
+        antwoord = {"message": {"tool_calls": [{"function": {"name": n, "arguments": {}}} for n in namen]}}
+        m = model(lambda v: httpx2.Response(200, json=antwoord))
+        return asyncio.run(m.kies("tea?", {"make_tea": "Make tea"}))
+
+    assert kiest("make_tea") == "make_tea"
+    assert kiest("no_tool") is None and kiest() is None and kiest("verzonnen") is None
+    assert asyncio.run(model(lambda v: httpx2.Response(500)).kies("tea?", {"make_tea": "x"})) is None

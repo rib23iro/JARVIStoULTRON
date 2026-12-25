@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from kern.agenten import rechtzetting, voer_uit, wat_kan_hij
 from kern.ai import AIFout
 from kern.paneel import paneel, regel
 
@@ -34,11 +35,12 @@ def nu() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def systeemtekst(inst, gesproken: bool = False) -> str:
+def systeemtekst(inst, gesproken: bool = False, agenten: dict | None = None) -> str:
     """Persoonlijkheid + merkinfo + taal + tijd, telkens vers uit config/."""
     delen = [inst.document("persoonlijkheid.md")]
     if merk := inst.document("merk.md"):
         delen.append(f"Background on the user's clothing brand:\n{merk}")
+    delen.append(wat_kan_hij(agenten or {}))
     delen.append(
         f"Always answer in {inst.tekst('algemeen', 'antwoordtaal')}, even when the user writes in "
         "another language, unless the user explicitly asks for a different language."
@@ -102,25 +104,33 @@ def start(jarvis) -> None:
             raise HTTPException(404, "Dit gesprek bestaat niet (meer).")
         return rij
 
-    def voeg_toe(db, gesprek_id, rol, tekst, ai):
+    def voeg_toe(db, gesprek_id, rol, tekst, ai, bron=None):
         db.execute(
             "INSERT INTO berichten (gesprek_id, rol, tekst, ai, tijd) VALUES (?, ?, ?, ?, ?)",
-            (gesprek_id, rol, tekst, ai, nu()),
+            (gesprek_id, rol, tekst, bron or ai, nu()),
         )
         db.execute("UPDATE gesprekken SET gewijzigd = ?, ai = ? WHERE id = ?", (nu(), ai, gesprek_id))
 
     async def beantwoord(gesprek_id, ai_naam, bezig, gesproken):
-        ai = jarvis.ai[ai_naam]
+        ai, bron = jarvis.ai[ai_naam], ai_naam
         try:
             with opslag.verbinding() as db:
                 rijen = db.execute(
                     "SELECT rol AS role, tekst AS content FROM berichten WHERE gesprek_id = ? ORDER BY id",
                     (gesprek_id,),
                 ).fetchall()
-            berichten = kies_geschiedenis([dict(r) for r in rijen], ai.geschiedenis_tekens)
-            async for stuk in ai.antwoord(systeemtekst(inst, gesproken), berichten):
+            rijen = [dict(r) for r in rijen]
+            if gedaan := await voer_uit(jarvis.agenten, rijen, ai):
+                bron, bezig.tekst = gedaan
+                bezig.wachtrij.put_nowait({"bron": bron, "stuk": bezig.tekst})
+                return
+            berichten = kies_geschiedenis(rijen, ai.geschiedenis_tekens)
+            async for stuk in ai.antwoord(systeemtekst(inst, gesproken, jarvis.agenten), berichten):
                 bezig.tekst += stuk
                 bezig.wachtrij.put_nowait({"stuk": stuk})
+            if eerlijk := rechtzetting(bezig.tekst):
+                bezig.tekst += eerlijk
+                bezig.wachtrij.put_nowait({"stuk": eerlijk})
             if not bezig.tekst.strip():
                 raise AIFout("Er kwam een leeg antwoord terug.")
         except AIFout as fout:
@@ -131,7 +141,7 @@ def start(jarvis) -> None:
         finally:
             if bezig.tekst.strip():  # ook een half of gestopt antwoord bewaren
                 with opslag.verbinding() as db:
-                    voeg_toe(db, gesprek_id, "assistant", bezig.tekst, ai_naam)
+                    voeg_toe(db, gesprek_id, "assistant", bezig.tekst, ai_naam, bron)
 
     async def stop(gesprek_id):
         if bezig := lopend.get(gesprek_id):

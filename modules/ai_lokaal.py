@@ -38,12 +38,37 @@ class LokaalModel:
             return self._niet_gestart
         return None if namen & {self.model, f"{self.model}:latest"} else self._geen_model
 
+    async def kies(self, vraag, keuzes):
+        """Laat het model een functie kiezen. Lukt dat niet, dan is het gewoon een gesprek."""
+        leeg = {"type": "object", "properties": {}}
+        keuzes = {**keuzes, "no_tool": "Anything else: conversation, questions, advice, stories"}
+        verzoek = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": "You are a personal assistant. Call the one function that fits the request."},
+                {"role": "user", "content": vraag},
+            ],
+            "tools": [{"type": "function", "function": {"name": n, "description": o, "parameters": leeg}}
+                      for n, o in keuzes.items()],
+            "stream": False,
+            "keep_alive": "10m",
+            "options": {"num_ctx": self.context_tokens, "temperature": 0, "num_predict": 60},
+        }
+        try:
+            async with self._http() as http:
+                aanroepen = (await http.post("/api/chat", json=verzoek)).json()["message"].get("tool_calls") or []
+            naam = aanroepen[0]["function"]["name"] if len(aanroepen) == 1 else None
+        except (httpx2.HTTPError, ValueError, LookupError, TypeError, AttributeError):
+            return None
+        return naam if naam in keuzes and naam != "no_tool" else None
+
     async def antwoord(self, systeem, berichten):
         # Een klein model vergeet de taal snel. Een herinnering bij de laatste vraag helpt;
         # die wordt alleen meegestuurd en niet bewaard.
         *eerder, laatste = berichten
         herinnering = (
-            f"(Reply in {self.antwoordtaal}, unless this message explicitly asks for another language.)"
+            f"(Reply in {self.antwoordtaal}, unless this message explicitly asks for another language. "
+            "You cannot carry out tasks in this reply: never say that you did or will do something, say that you cannot.)"
         )
         berichten = [*eerder, {**laatste, "content": f"{laatste['content']}\n\n{herinnering}"}]
         verzoek = {

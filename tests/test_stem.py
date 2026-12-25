@@ -82,3 +82,10 @@ def test_ontbrekend_model_en_uitzetten(maak_client, wijzig):
     assert client.post("/api/stem/luister", content=b"\0\0").status_code == 503
     wijzig("stem = aan", "stem = uit")
     assert maak_client().get("/api/stem").status_code == 404
+
+
+def test_luistert_niet_naar_zijn_eigen_herinnering(client):
+    client.luisteraar.versta = NepLuisteraar("Ultron, remind me at five to call Sam")
+    client.spreker.hoorde_zichzelf = lambda seconden: True
+    r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100)
+    assert r.json() == {"tekst": "", "gewekt": False}

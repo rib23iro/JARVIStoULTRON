@@ -1,0 +1,274 @@
+"""Herinneringen: "Remind me at five to call Sam". Op tijd zegt Ultron het hardop en toont hij een melding.
+
+Werkt zolang je Mac wakker is en Ultron draait. Sliep je Mac, dan hoor je het zodra hij weer wakker is.
+"""
+
+import asyncio
+import logging
+import re
+from datetime import datetime, timedelta
+
+from kern.agenten import Agent, Functie
+from kern.paneel import GOED, LET_OP, UIT, paneel, regel
+from kern.tijd import GETAL, vind_tijd
+
+log = logging.getLogger("jarvis")
+
+STRUCTUUR = [[
+    "CREATE TABLE herinneringen (id INTEGER PRIMARY KEY AUTOINCREMENT, tekst TEXT NOT NULL, "
+    "moment TEXT NOT NULL, gemeld TEXT, gezien TEXT, gemaakt TEXT NOT NULL)",
+    "CREATE INDEX herinneringen_open ON herinneringen (gemeld, moment)",
+]]
+
+ELKE_SECONDEN = 3
+TE_LAAT = timedelta(minutes=2)
+
+WANNEER = "When should I remind you?"
+WAT = "What should I remind you about?"
+WELKE = "Which one should I cancel?"
+
+_BELEEFD = r"^\W*(?:(?:please|can you|could you|would you|will you|kun je|kan je|wil je|ultron)\W+)*"
+ZET = re.compile(
+    _BELEEFD + r"(?:remind me\b(?!\s+(?:what|how|why|who|where|which|when|of (?:what|the name))\b)"
+    r"|(?:set|add|create|make)(?: me)?(?: up)? (?:a|an|another|one)?\s*(?:\w+ )?(?:reminder|alarm|timer)s?\b"
+    r"|(?:do not|don't) let me forget\b|wake me(?: up)?\b"
+    r"|herinner (?:me|mij)\b|zet (?:een )?(?:herinnering|wekker|timer|alarm)\b|(?:maak me|wek me|wek mij)\b)", re.I)
+TOON = re.compile(
+    r"\b(?:what|which|show|list|read|tell me|do i have|any|remaining|welke|toon|wat zijn|heb ik)\b.*"
+    r"\b(?:reminders?|alarms?|timers?|herinnering(?:en)?)\b", re.I)
+WEG = re.compile(
+    _BELEEFD + r"(?:cancel|delete|remove|clear|verwijder|annuleer|schrap)\b.*"
+    r"\b(?:reminders?|alarms?|timers?|herinnering(?:en)?|wekkers?)\b", re.I)
+MISSCHIEN = re.compile(
+    r"\b(?:remind\w*|forget|alarms?|timers?|wake me|alert me|notify me|be (?:alerted|notified|woken)|let me know (?:at|in|when|tomorrow|tonight|on)|"
+    r"tell me (?:at|in|tomorrow|tonight) |herinner\w*|vergeet|wekker|waarschuw me)", re.I)
+HERHAAL = re.compile(
+    r"\b(?:every|each|elke|iedere) (?:\w+ )?(?:day|morning|afternoon|evening|night|week|weekday|month|hour|year|minutes?|"
+    r"\w+day|dag|ochtend|middag|avond|maand|uur|\w+dag)\b|\b(?:daily|weekly|monthly|dagelijks|wekelijks)\b", re.I)
+AANHEF = re.compile(
+    r"^(?:to|that|about|for|and|at|on|i (?:have|need) to|eraan|er aan|aan|om|dat ik|dat|voor|\W)+(?=\W|$)", re.I)
+# Voor vragen die het AI-model herkende: alles tot en met het verzoek zelf hoort niet bij de tekst.
+OMWEG = re.compile(
+    r"^.*?\b(?:reminder|remind me|let me know|(?:alert|notify|wake|tell) me|be (?:reminded|alerted|notified|woken)|"
+    r"forget|alarm|timer)\b", re.I | re.S)
+VULWOORDEN = set("the and for about reminder reminders alarm alarms timer timers cancel delete remove clear my "
+                 "please that one all call to a an me at of can you could mijn alle herinnering herinneringen "
+                 "verwijder annuleer schrap de het een om aan ultron".split())
+
+
+def wat(rest: str) -> str:
+    """'Remind me <tijd> to call Sam' -> 'call Sam'"""
+    tekst = (ZET if ZET.search(rest) else OMWEG).sub("", rest, count=1).replace("\x00", " ")
+    tekst = " ".join(tekst.split()).strip(" ,.;:!?")
+    tekst = AANHEF.sub("", tekst).strip(" ,.;:!?")
+    return re.sub(r"\W+(?:please|thanks|thank you|alsjeblieft|graag)$", "", tekst, flags=re.I)
+
+
+def jouw(tekst: str) -> str:
+    """Van de gebruiker uit gezien naar Ultron: 'call my mum' -> 'call your mum'"""
+    ruil = {"my": "your", "mine": "yours", "me": "you", "myself": "yourself", "i": "you", "i'm": "you're",
+            "i am": "you are", "i've": "you've", "i'll": "you'll", "am": "are"}
+    return re.sub(r"\b(?:i am|i'm|i've|i'll|myself|mine|my|me|i)\b",
+                  lambda m: ruil[m[0].lower()], tekst.replace("’", "'"), flags=re.I)
+
+
+def wanneer(moment: datetime, nu: datetime) -> str:
+    dagen = (moment.date() - nu.date()).days
+    dag = "today" if dagen == 0 else "tomorrow" if dagen == 1 else f"on {moment:%A}" if 1 < dagen < 7 \
+        else f"on {moment:%A} {moment.day} {moment:%B}" + (f" {moment.year}" if moment.year != nu.year else "")
+    return f"{dag} at {moment:%H:%M}"
+
+
+def opsomming(delen: list[str]) -> str:
+    return "; ".join(delen[:-1]) + ("; and " if len(delen) > 1 else "") + delen[-1]
+
+
+class Herinneringen:
+    def __init__(self, opslag, klok=datetime.now):
+        self.opslag, self.klok = opslag, klok
+
+    # ---------- Bewaren ----------
+    def _rijen(self, waar: str) -> list[dict]:
+        with self.opslag.verbinding() as db:
+            return [dict(r) for r in db.execute(f"SELECT * FROM herinneringen WHERE {waar} ORDER BY moment, id")]
+
+    def komend(self) -> list[dict]:
+        return self._rijen("gemeld IS NULL")
+
+    def ongezien(self) -> list[dict]:
+        return self._rijen("gemeld IS NOT NULL AND gezien IS NULL")
+
+    def gezien(self, nr: int) -> None:
+        with self.opslag.verbinding() as db:
+            db.execute("UPDATE herinneringen SET gezien = ? WHERE id = ? AND gemeld IS NOT NULL",
+                       (self.klok().isoformat(), nr))
+
+    def _verwijder(self, rijen: list[dict]) -> None:
+        with self.opslag.verbinding() as db:
+            db.executemany("DELETE FROM herinneringen WHERE id = ?", [(r["id"],) for r in rijen])
+
+    def neem_verlopen(self) -> list[dict]:
+        """Wat nu aan de beurt is. Eerst afvinken, dan pas zeggen: zo hoor je nooit iets dubbel."""
+        nu = self.klok()
+        with self.opslag.verbinding() as db:
+            rijen = [dict(r) for r in db.execute(
+                "SELECT * FROM herinneringen WHERE gemeld IS NULL AND moment <= ? ORDER BY moment, id",
+                (nu.isoformat(),))]
+            db.executemany("UPDATE herinneringen SET gemeld = ? WHERE id = ?",
+                           [(nu.isoformat(), r["id"]) for r in rijen])
+        return rijen
+
+    def aankondiging(self, rijen: list[dict]) -> str:
+        nu, delen = self.klok(), []
+        for r in rijen:
+            moment, laat = datetime.fromisoformat(r["moment"]), ""
+            if nu - moment > TE_LAAT:
+                dag = "" if moment.date() == nu.date() else f"{moment:%A} at "
+                laat = f" I am late with this one; it was meant for {dag}{moment:%H:%M}."
+            delen.append(f"Your reminder: {jouw(r['tekst'])}.{laat}")
+        return " ".join(delen)
+
+    # ---------- Opdrachten ----------
+    def zet(self, vraag: str, doorvragen: bool = True) -> str | None:
+        if HERHAAL.search(vraag):
+            return "I can only set one-time reminders for now, so I have not set anything. Give me a single day and time."
+        nu = self.klok()
+        # "a reminder for 5" en "a timer for 10 minutes"
+        vraag = re.sub(rf"\b(reminder|alarm|timer|wekker|herinnering) (?:for|voor|of|van) (?={GETAL}\s*(?:sec|min|hour|uur|day|dag))",
+                       r"\1 in ", vraag, flags=re.I)
+        vraag = re.sub(rf"\b(reminder|alarm|timer) for (?={GETAL}\b)", r"\1 at ", vraag, flags=re.I)
+        moment, rest = vind_tijd(vraag, nu)
+        tekst = wat(rest)
+        if not tekst and (soort := re.search(r"\b(alarm|timer|wake me|wekker|wek me)\b", vraag, re.I)):
+            tekst = "time to wake up" if soort[1].lower() in ("wake me", "wek me") else "time is up" \
+                if soort[1].lower() == "timer" else "this is your alarm"
+        if moment is None:
+            return (WANNEER if tekst else WAT) if doorvragen else None
+        if not tekst:
+            return WAT if doorvragen else None
+        if moment <= nu:
+            return f"That time has already passed, so I have not set anything. {WANNEER}"
+        with self.opslag.verbinding() as db:
+            db.execute("INSERT INTO herinneringen (tekst, moment, gemaakt) VALUES (?, ?, ?)",
+                       (tekst, moment.isoformat(), nu.isoformat()))
+        return f"Very good. I will remind you {wanneer(moment, nu)}: {jouw(tekst)}."
+
+    def toon(self, vraag: str = "") -> str:
+        rijen = self.komend()
+        if not rijen:
+            return "You have no upcoming reminders."
+        nu = self.klok()
+        delen = [f"{wanneer(datetime.fromisoformat(r['moment']), nu)}, {jouw(r['tekst'])}" for r in rijen]
+        extra = f" And {len(delen) - 8} more, later on." if len(delen) > 8 else ""
+        return f"You have {len(rijen)} reminder{'s' * (len(rijen) != 1)}: {opsomming(delen[:8])}.{extra}"
+
+    def annuleer(self, vraag: str) -> str:
+        rijen = self.komend()
+        if not rijen:
+            return "You have no upcoming reminders to cancel."
+        if re.search(r"\b(?:all|every|alle|allemaal)\b", vraag, re.I):
+            self._verwijder(rijen)
+            return f"Done. I cancelled all {len(rijen)} reminders." if len(rijen) > 1 else "Done. I cancelled your reminder."
+        moment, rest = vind_tijd(vraag, self.klok())
+        zoek = set(re.findall(r"\w+", rest.lower())) - VULWOORDEN
+        if moment:
+            passend = [r for r in rijen if datetime.fromisoformat(r["moment"]).time() == moment.time()]
+        else:
+            punten = [len(zoek & set(re.findall(r"\w+", r["tekst"].lower()))) for r in rijen]
+            passend = [r for r, p in zip(rijen, punten) if p and p == max(punten)]
+            if not passend and not zoek and len(rijen) == 1:
+                passend = rijen
+        if len(passend) != 1:
+            return f"{self.toon()} {WELKE}"
+        self._verwijder(passend)
+        r = passend[0]
+        return f"Done. I cancelled the reminder {wanneer(datetime.fromisoformat(r['moment']), self.klok())}: {jouw(r['tekst'])}."
+
+    def direct(self, berichten: list[dict]) -> str | None:
+        vraag = berichten[-1]["content"]
+        if ZET.search(vraag):
+            return self.zet(vraag)
+        if WEG.search(vraag):
+            return self.annuleer(vraag)
+        if TOON.search(vraag):
+            return self.toon()
+        return self._vervolg(berichten)
+
+    def _vervolg(self, berichten: list[dict]) -> str | None:
+        """Antwoord op zijn eigen tegenvraag: "When should I remind you?" - "At five." """
+        vorige = berichten[-2]["content"] if len(berichten) > 1 and berichten[-2]["role"] == "assistant" else ""
+        antwoord = berichten[-1]["content"].strip()
+        if not vorige.endswith((WANNEER, WAT, WELKE)):
+            return None
+        if re.match(r"\W*(?:never ?mind|forget it|cancel|no\b|nothing|stop|laat maar|nee\b|niets)", antwoord, re.I):
+            return "Very well. I have not changed anything."
+        if vorige.endswith(WELKE):
+            return self.annuleer(antwoord)
+        # Zoek de opdracht terug, samen met eerdere tegenvragen en antwoorden.
+        delen, i = [antwoord], len(berichten) - 1
+        while i >= 2 and berichten[i - 1]["content"].endswith((WANNEER, WAT)):
+            i -= 2
+            delen.insert(0, berichten[i]["content"].strip(" .?!"))
+        if vorige.endswith(WAT):
+            return self.zet(" to ".join([" ".join(delen[:-1]), delen[-1]]))
+        nu = self.klok()
+        if vind_tijd(antwoord, nu)[0] is None:
+            antwoord = f"at {antwoord}"
+            if vind_tijd(antwoord, nu)[0] is None:
+                return None  # over iets anders begonnen
+        eerder = " ".join(delen[:-1])
+        if "already passed" in vorige:  # de oude tijd telt niet meer
+            eerder = vind_tijd(eerder, nu)[1].replace("\x00", " ")
+        return self.zet(f"{eerder} {antwoord}")
+
+
+def start(jarvis) -> None:
+    inst, app = jarvis.instellingen, jarvis.app
+    hardop = inst.aan("herinneringen", "hardop")
+    jarvis.opslag.structuur("herinneringen", STRUCTUUR)
+    h = jarvis.herinneringen = Herinneringen(jarvis.opslag)
+
+    jarvis.agenten["herinneringen"] = Agent(
+        label="Herinneringen",
+        kan='Reminders at one moment: "Remind me at five to call Sam", "What are my reminders?", '
+            '"Cancel the reminder to call Sam". Repeating reminders are not possible.',
+        direct=h.direct,
+        misschien=MISSCHIEN,
+        functies=[
+            Functie("set_reminder", "The user asks to be reminded, alerted or woken at a certain time",
+                    lambda vraag: h.zet(vraag, doorvragen=False)),
+            Functie("list_reminders", "The user asks which reminders they have set", h.toon),
+        ],
+    )
+
+    def info_paneel():
+        nu = h.klok()
+        regels = [regel(r["tekst"], "Nu", LET_OP) for r in h.ongezien()[-3:]]
+        for r in h.komend()[:5]:
+            m = datetime.fromisoformat(r["moment"])
+            dag = "Vandaag" if m.date() == nu.date() else f"{m:%d-%m}"
+            regels.append(regel(r["tekst"], f"{dag} om {m:%H:%M}", GOED))
+        return paneel("Herinneringen", regels or [regel("Geen herinneringen", 'Zeg: "Remind me at five to..."', UIT)])
+
+    jarvis.panelen["herinneringen"] = info_paneel
+
+    async def bewaak():
+        while True:
+            try:
+                if rijen := h.neem_verlopen():
+                    if hardop and (stem := getattr(jarvis, "stem", None)) and not stem[1].reden():
+                        await asyncio.to_thread(stem[1].hardop, h.aankondiging(rijen))
+            except Exception:  # één storing mag de volgende herinnering niet tegenhouden
+                log.exception("Een herinnering kon niet worden uitgesproken")
+            await asyncio.sleep(ELKE_SECONDEN)
+
+    jarvis.achtergrond.append(bewaak)
+
+    @app.get("/api/herinneringen/meldingen")
+    def meldingen():
+        return [{"id": r["id"], "tekst": r["tekst"], "tijd": r["moment"][11:16]} for r in h.ongezien()]
+
+    @app.post("/api/herinneringen/{nr}/gezien")
+    def gezien(nr: int):
+        h.gezien(nr)
+        return {"gezien": True}

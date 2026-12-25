@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from fastapi import HTTPException, Request, Response
@@ -91,6 +92,9 @@ class Luisteraar:
 class Spreker:
     def __init__(self, stem: str, tempo: int):
         self.stem, self.tempo = stem, tempo
+        self._hardop_bezig = 0
+        self._hardop_klaar = float("-inf")
+        self._slot = threading.Lock()
 
     def reden(self) -> str | None:
         return None if shutil.which("say") else "Praten werkt alleen op een Mac."
@@ -109,6 +113,25 @@ class Spreker:
             if klaar.returncode or not pad.exists():
                 raise RuntimeError(f"De stem '{self.stem}' werkt niet. Controleer [stem] in instellingen.ini.")
             return pad.read_bytes()
+
+
+    def hardop(self, tekst: str) -> None:
+        """Zegt iets door de luidsprekers van de Mac, ook als de pagina dicht is."""
+        with self._slot:
+            self._hardop_bezig += 1
+            try:
+                subprocess.run(["afplay", "/System/Library/Sounds/Glass.aiff"], capture_output=True, timeout=10)
+                subprocess.run(
+                    ["say", "-v", self.stem, "-r", str(self.tempo), "-f", "-"],
+                    input=schoon_om_te_spreken(tekst).encode(), capture_output=True, timeout=120, check=True,
+                )
+            finally:
+                self._hardop_bezig -= 1
+                self._hardop_klaar = time.monotonic()
+
+    def hoorde_zichzelf(self, seconden: float) -> bool:
+        """Klonk zijn eigen stem door de Mac tijdens een opname van zoveel seconden?"""
+        return bool(self._hardop_bezig) or time.monotonic() - self._hardop_klaar < seconden
 
 
 class SpreekVerzoek(BaseModel):
@@ -159,6 +182,8 @@ def start(jarvis) -> None:
                 raise HTTPException(413, "Dat was te lang. Praat maximaal 30 seconden achter elkaar.")
         if len(geluid) % 2:
             raise HTTPException(400, "Dit is geen geldige opname.")
+        if spreker.hoorde_zichzelf(len(geluid) / 2 / RITME):  # een herinnering is geen vraag
+            return {"tekst": "", "gewekt": False}
         tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""
         if not wekwoord:
             return {"tekst": tekst, "gewekt": True}

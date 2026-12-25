@@ -8,6 +8,9 @@ Dat object heeft:
   await status()      None als hij klaar is voor gebruik, anders de reden in gewone taal
   antwoord(systeem, berichten)   geeft het antwoord in stukjes tekst terug
                       berichten: [{"role": "user" of "assistant", "content": "..."}]
+Mag ook hebben:
+  await kies(vraag, keuzes)   kiest een functie voor een agent. keuzes: {"naam": "omschrijving"}
+                      geeft de naam terug, of None als het gewoon een gesprek is
 Problemen worden gemeld met AIFout, met een tekst die de gebruiker begrijpt.
 """
 

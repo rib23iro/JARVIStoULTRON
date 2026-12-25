@@ -168,3 +168,8 @@ button.regel strong { white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Herinneringen die afgaan */
+#meldingen { position: fixed; z-index: 30; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.herinnering { pointer-events: auto; display: flex; align-items: center; gap: 14px; width: 100%; max-width: 560px; padding: 10px 10px 10px 18px; border: 1px solid var(--accent); border-radius: 4px; background: #0b1a29; box-shadow: 0 0 28px rgb(var(--licht) / .35); }
+.herinnering span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

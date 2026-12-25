@@ -48,6 +48,7 @@ function toonLogin() {
   $("login").hidden = false;
   Info.zet(false);
   Stem.uit();
+  Herinneringen.zet(false);
   $("wachtwoord").focus();
 }
 
@@ -102,6 +103,7 @@ async function laadStatus() {
   const stem = status.modules.includes("stem");
   $("praat").hidden = $("wek").hidden = !stem;
   $("ring-knop").disabled = !stem;
+  Herinneringen.zet(status.modules.includes("herinneringen"));
 }
 
 function kiesAi(naam) {
@@ -289,6 +291,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
           $("titel").textContent = deel.gesprek.titel;
           laadLijst().catch(() => {});
         }
+        if (deel.bron) el.nextElementSibling.textContent = deel.bron;
         if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; if (gesproken) Stem.stuk(deel.stuk); opmaak(el, antwoord); onderaan(); }
         if (deel.fout) probleem = deel.fout;
         if (deel.klaar) klaar = true;
