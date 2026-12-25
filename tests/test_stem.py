@@ -10,6 +10,7 @@ from modules.stem import schoon_gehoord, schoon_om_te_spreken, zoek_wekwoord
     ("hey, Jarvis. Hoe laat is het?", "Hoe laat is het?"),
     ("Jarvis tell me a joke", "tell me a joke"),
     ("Hey Jarvis.", ""),
+    ("Hey Jorfis, wat nu?", "wat nu?"),
 ])
 def test_wekwoord(gehoord, opdracht):
     assert zoek_wekwoord(gehoord) == (True, opdracht)

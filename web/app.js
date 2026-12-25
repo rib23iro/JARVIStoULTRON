@@ -2,7 +2,7 @@
 // De webpagina van Jarvis. Gegevens en sleutels blijven op de server.
 
 const $ = (id) => document.getElementById(id);
-let status = { ai: [], standaard: "", modulefouten: {} };
+let status = { ai: [], standaard: "", modules: [], modulefouten: {} };
 let gesprekId = null;   // null = nieuw, nog leeg gesprek
 let aantal = 0;         // aantal berichten in beeld
 let bezig = false;
@@ -31,10 +31,10 @@ async function api(pad, opties = {}) {
 // ---------- De ring ----------
 document.querySelectorAll(".ring").forEach((el) => el.append($("ring-tekening").content.cloneNode(true)));
 
-// stand: "rust", "denkt" of "spreekt"
+// stand: "rust", "luistert", "denkt" of "spreekt"
 function zetRing(stand) {
   document.body.dataset.ring = stand;
-  const tempo = { rust: 1, denkt: 5, spreekt: 2 }[stand];
+  const tempo = { rust: 1, luistert: 1.5, denkt: 5, spreekt: 2 }[stand];
   document.querySelectorAll(".ring .draait").forEach((el) =>
     el.getAnimations().forEach((beweging) => { beweging.playbackRate = tempo; }));
 }
@@ -47,6 +47,7 @@ function toonLogin() {
   $("lijst").replaceChildren();
   $("login").hidden = false;
   Info.zet(false);
+  Stem.uit();
   $("wachtwoord").focus();
 }
 
@@ -62,7 +63,7 @@ async function toonJarvis() {
 // Het adres bepaalt het scherm (#info), zodat de terugknop van je telefoon ook werkt.
 function kiesScherm() {
   if ($("jarvis").hidden) return;
-  const info = location.hash === "#info" && status.infoscherm;
+  const info = location.hash === "#info" && status.modules.includes("infoscherm");
   $("chat").hidden = info;
   $("info").hidden = !info;
   Info.zet(info);
@@ -77,7 +78,7 @@ function meld(tekst) {
 
 function zetBezig(aan) {
   bezig = aan;
-  zetRing(aan ? "denkt" : "rust");
+  zetRing(aan ? "denkt" : Stem.praat() ? "spreekt" : "rust");
   $("verstuur").hidden = aan;
   $("stop").hidden = !aan;
   $("ai").disabled = aan;
@@ -96,7 +97,11 @@ async function laadStatus() {
   status = await api("/api/status");
   $("ai").replaceChildren(...status.ai.map((a) => new Option(a.label, a.naam)));
   kiesAi(gekozen || status.standaard);
-  $("naar-info").hidden = !status.infoscherm;
+  $("ai").hidden = status.ai.length < 2;
+  $("naar-info").hidden = !status.modules.includes("infoscherm");
+  const stem = status.modules.includes("stem");
+  $("praat").hidden = $("wek").hidden = !stem;
+  $("ring-knop").disabled = !stem;
 }
 
 function kiesAi(naam) {
@@ -256,7 +261,7 @@ async function verwijder(g) {
   } catch (fout) { meld(fout.message); }
 }
 
-async function vraag(tekst, opnieuw = false) {
+async function vraag(tekst, opnieuw = false, gesproken = false) {
   const mijn = beurt;
   const ai = $("ai").value;
   zetBezig(true);
@@ -266,7 +271,7 @@ async function vraag(tekst, opnieuw = false) {
   denkt(el);
   onderaan(true);
   try {
-    const r = await api("/api/berichten", { methode: "POST", stroom: true, data: { ai, tekst, gesprek_id: gesprekId, opnieuw } });
+    const r = await api("/api/berichten", { methode: "POST", stroom: true, data: { ai, tekst, gesprek_id: gesprekId, opnieuw, gesproken } });
     const lezer = r.body.getReader();
     const vertaler = new TextDecoder();
     let rest = "";
@@ -284,7 +289,7 @@ async function vraag(tekst, opnieuw = false) {
           $("titel").textContent = deel.gesprek.titel;
           laadLijst().catch(() => {});
         }
-        if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; opmaak(el, antwoord); onderaan(); }
+        if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; if (gesproken) Stem.stuk(deel.stuk); opmaak(el, antwoord); onderaan(); }
         if (deel.fout) probleem = deel.fout;
         if (deel.klaar) klaar = true;
       }

@@ -5,6 +5,7 @@ hoort terwijl hij op "Hey Jarvis" wacht, wordt meteen vergeten als het niet voor
 """
 
 import asyncio
+import logging
 import re
 import shutil
 import subprocess
@@ -23,7 +24,7 @@ RITME = 16000              # geluidsmetingen per seconde die Whisper verwacht
 MAX_BYTES = 30 * RITME * 2  # 30 seconden
 
 WEKWOORD = re.compile(
-    r"^\W*(?:(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+)?(?:d?jarvis|jervis|javis|jarvi[sz]|jarfis)\b\W*(.*)$",
+    r"^\W*(?:(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+)?(?:d?j[aeo]r[vf]i[sz]|javis)\b\W*(.*)$",
     re.I | re.S,
 )
 
@@ -109,6 +110,7 @@ class SpreekVerzoek(BaseModel):
 
 def start(jarvis) -> None:
     inst, app = jarvis.instellingen, jarvis.app
+    logging.getLogger("pywhispercpp").setLevel(logging.WARNING)
     taal = inst.tekst("stem", "taal").lower()
     if taal not in ("auto", "en", "nl"):
         raise InstellingFout(f"'taal' onder [stem] moet auto, en of nl zijn, maar er staat '{taal}'.")

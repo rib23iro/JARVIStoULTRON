@@ -39,6 +39,7 @@ button { cursor: pointer; border: 0; border-radius: 4px; min-height: 44px; paddi
 .ring .hart { inset: 20%; border-radius: 50%; display: grid; place-items: center; background: #04070c;
   border: max(1px, .5cqw) solid #fff; box-shadow: 0 0 0 1.7cqw rgb(var(--licht) / .85), inset 0 0 6cqw rgb(var(--licht) / .55); }
 .hart span { font: 400 9.4cqw/1 var(--letters); letter-spacing: .16em; margin-right: -.16em; }
+body[data-ring="luistert"] .gloed { transform: scale(calc(1.03 + var(--geluid, 0) * .16)); transition: transform .08s; }
 body[data-ring="denkt"] .gloed { animation: puls 1.6s ease-in-out infinite; }
 body[data-ring="spreekt"] .gloed { animation: puls .7s ease-in-out infinite; }
 @keyframes draai { to { transform: rotate(1turn); } }
@@ -58,7 +59,18 @@ body[data-ring="spreekt"] .gloed { animation: puls .7s ease-in-out infinite; }
 #titel { flex: 1; min-width: 0; margin: 0; font: 500 1rem/1.4 var(--letters); color: var(--zacht); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #ai { background: #09111b; border: 1px solid var(--lijn); border-radius: 4px; min-height: 44px; padding: 0 8px; max-width: 48vw; }
 #melding { margin: 0 auto; max-width: 720px; padding: 6px 16px; color: var(--let-op); font-size: .94rem; text-align: center; overflow-wrap: anywhere; }
-#kern { display: grid; place-items: center; flex: none; }
+#kern { display: grid; place-items: center; align-content: center; flex: none; }
+#ring-knop { padding: 0; border-radius: 50%; color: inherit; }
+#ring-knop:disabled { cursor: default; }
+#ring-knop:hover:not(:disabled) .hart { box-shadow: 0 0 0 2.2cqw rgb(var(--licht)), inset 0 0 9cqw rgb(var(--licht) / .7); }
+#stem-stand { margin: 0; min-height: 1.55em; color: var(--zacht); }
+.schakelaar { border: 1px solid var(--lijn); color: var(--zacht); font-size: .9rem; white-space: nowrap; }
+.schakelaar::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--zacht); }
+.schakelaar[aria-pressed="true"] { color: var(--inkt); border-color: var(--accent); }
+.schakelaar[aria-pressed="true"]::before { background: var(--goed); }
+#praat { padding: 0 12px; }
+#praat svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+#praat[aria-pressed="true"] { background: var(--accent); color: var(--nacht); }
 #kern .ring { transition: width .5s, height .5s; }
 .leeg #kern { flex: 1; min-height: 0; }
 .leeg #berichten { display: none; }

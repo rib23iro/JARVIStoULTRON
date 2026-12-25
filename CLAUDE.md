@@ -10,8 +10,14 @@ programmeert niet: leg alles uit in gewone taal, in het Nederlands, stap voor st
 - [x] De eigenaar heeft Jarvis zelf gestart; chatten werkt
 - [x] Startscherm met ring en infoscherm met echte gegevens
 - [ ] Toegang vanaf de telefoon met Tailscale Serve (eigenaar wil dit later doen)
-- [ ] Later, nog NIET bouwen: planning, marketing kledingmerk, stem (ElevenLabs), Whoop,
-      Saxo Bank (alleen lezen)
+- [x] Gratis lokale stem: praatknop en "Hey Jarvis" (Whisper en de stem van macOS)
+- [ ] De eigenaar heeft de stem met een echte microfoon geprobeerd
+- [ ] Later, nog NIET bouwen: planning en herinneringen, marketing kledingmerk, Whoop,
+      Saxo Bank (alleen lezen), oproepen beantwoorden (voorbeeld van de eigenaar)
+
+Doel van de eigenaar: Jarvis moet een assistent zijn die dingen dóét, geen gewone chatbot.
+Alles moet gratis en lokaal draaien. Stel geen betaalde diensten voor als er een gratis,
+lokale manier is. Claude staat daarom uit; ElevenLabs is vervallen.
 
 Getest met het echte model llama3.2:3b via Ollama. Claude is alleen nagebootst.
 Het kleine model vergeet snel de antwoordtaal; daarom stuurt `ai_lokaal.py` bij elke vraag een
@@ -36,6 +42,8 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/opslag.py`, `login.py`, `gesprekken.py`, `webpagina.py` | Vaste onderdelen |
 | `modules/ai_lokaal.py`, `ai_claude.py` | AI-modules, uit te zetten onder `[modules]` |
 | `modules/infoscherm.py`, `systeem.py` | Infoscherm en computermeters, ook uit te zetten |
+| `modules/stem.py` | Luisteren en praten, ook uit te zetten. `stem_model.py` haalt het model op |
+| `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Jarvis" en voorlezen in de browser |
 | `web/` | De webpagina, zonder bouwstap |
 | `data/` | Gegevens en back-ups. Niet in git |
 | `.env` | API-sleutels. Niet in git |
@@ -71,6 +79,9 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Het infoscherm toont alleen echte gegevens. Nooit verzonnen cijfers of nepstatussen.
 - Uiterlijk: donker, blauwe ring (start) en bol (info), naar voorbeeldfoto's van de eigenaar.
   Kleur, tekstgrootte en animaties staan onder `[uiterlijk]`. Houd animaties licht.
+- Stem: geluid wordt nooit bewaard. Wat hij hoort zonder "Hey Jarvis" wordt meteen vergeten en
+  komt nooit in een logboek. Luisteren kan alleen als de pagina open is en de knop aan staat.
+- Tests gebruiken `tests/proefconfig/`, niet `config/`. Zet een nieuwe instelling in allebei.
 - De login is met opzet niet uit te zetten.
 - De service worker bewaart alleen de lege app, nooit gesprekken. Komt er een bestand bij
   in `web/`, zet het dan in `sw.js` en verhoog het nummer in `OPSLAG`.
@@ -83,6 +94,8 @@ Kopieer de map met `data/` en `.env`, zet een HTTPS-doorgeefluik (reverse proxy)
 
 ## Bijzonderheden
 
+- Spraakmodel: Whisper base (150 MB, in `data/modellen/`). Engels gaat goed, Nederlands matig.
+  Voor beter Nederlands is het model "small" nodig; dat vraagt meer geheugen.
 - Python 3.10.0 op deze Mac: pytest 9 werkt daar niet mee, daarom versie 8. Python 3.10
   krijgt geen beveiligingsupdates meer; een nieuwere versie is aan te raden.
 - De Mac heeft 8 GB geheugen en een bijna volle schijf: wees zuinig met grote modellen.
