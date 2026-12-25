@@ -22,6 +22,7 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] Uitleg met beeld: eigen scherm met twee animaties (aarde en zon, beurs) en Wikipedia voor de rest
 - [ ] De eigenaar heeft het uitlegscherm met de stem geprobeerd (loopt de stap gelijk met wat hij zegt?)
 - [ ] Wikipedia werkt nog niet betrouwbaar: weigert (403) zonder contactgegevens, zie "Uitleg met beeld"
+- [x] Mac-app met eigen venster en icoon (`~/Applications/Ultron.app`)
 - [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 4. Shopify (alleen lezen),
       5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
 - [ ] Later, nog NIET bouwen: planning/agenda, herhalende herinneringen, oproepen beantwoorden (voorbeeld van de eigenaar)
@@ -36,7 +37,8 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 
 ## Starten en testen
 
-- Starten: dubbelklik `start.command`, daarna http://localhost:8000. Stoppen: Control + C.
+- Dagelijks gebruik: de app Ultron in het Dock. Stoppen: Command + Q.
+- Zonder app (en de allereerste keer, of na een wijziging in `requirements.txt`): dubbelklik `start.command`, daarna http://localhost:8000. Stoppen: Control + C.
 - Alle tests: dubbelklik `test.command`, of `.venv/bin/python -m pytest -q`
 - Wachtwoord wijzigen: `.venv/bin/python wachtwoord.py`
 
@@ -61,6 +63,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/uitleg.py`, `web/uitleg.js` | Uitleg met beeld op een eigen scherm, ook uit te zetten |
 | `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Ultron" en voorlezen in de browser |
 | `web/` | De webpagina, zonder bouwstap |
+| `app/` | De Mac-app (Swift): `Ultron.swift`, `icoon.swift`; bouwen met `build-app.command` |
 | `data/` | Gegevens en back-ups. Niet in git |
 | `.env` | API-sleutels. Niet in git |
 
@@ -149,6 +152,17 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   scherm. Uit te zetten met `wikipedia = uit` onder `[uitleg]`. De server haalt het plaatje op, niet de browser.
 - Wikipedia weigerde zoekopdrachten zonder contactgegevens. De eigenaar vult `WIKIPEDIA_CONTACT` in `.env` zelf in;
   vul nooit zelf een e-mailadres in. Of het daarmee wel werkt is nog niet getest.
+
+## De Mac-app
+
+- Een venster (WKWebView) rond dezelfde webpagina. Hij start `server.py` zelf, of gebruikt een Ultron die al draait.
+  Uitvoer staat in `data/app.log` (menu Ultron > Show Log), bij elke start opnieuw.
+- Venster sluiten verbergt hem: herinneringen en "Hey Ultron" blijven werken (gemeten: de microfoon loopt door).
+  Command + Q stopt ook de server; crasht de app, dan stopt de server vanzelf.
+- Wijzigingen in `web/` of Python vragen geen nieuwe app, alleen opnieuw starten. Na een wijziging in `app/` of
+  het verplaatsen van de projectmap: sluit Ultron en dubbelklik `app/build-app.command`. macOS vraagt daarna
+  misschien opnieuw om de microfoon.
+- Adressen buiten Ultron (Wikipedia, WHOOP) openen in de gewone browser. Met WHOOP is dat nog niet getest.
 
 ## Verhuizen naar een server
 
