@@ -107,6 +107,7 @@ const Stem = (() => {
   function sluit() {
     modus = "wacht";
     vrijTot = 0;
+    if (!bezig) nieuwGesprek();  // het startscherm is weer alleen de ring
     location.hash = "";
     toonStand();
   }
@@ -232,6 +233,7 @@ const Stem = (() => {
       knop.textContent = modus === "uit" ? "Microfoon uit" : "Microfoon aan";
     });
     const ring = bezig ? "denkt" : magVrij() ? "luistert" : "rust";
+    document.body.classList.toggle("stem-probleem", Boolean(probleem));
     stand(probleem || (modus === "uit" ? "" : magVrij() ? "Ik luister…" : modus === "gesprek" ? "Begin je vraag met \"Ultron\"" : "Zeg \"Hey Ultron\""), ring);
   }
 
@@ -268,6 +270,7 @@ const Stem = (() => {
     const probeer = () => Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1000))]);
     await probeer();
     if (ctx.state === "running" || mijn !== sessie) return;
+    document.body.classList.add("stem-probleem");
     stand("Je browser wil eerst één klik, waar dan ook op de pagina");
     await new Promise((af) => {
       const soorten = ["pointerdown", "keydown"];
@@ -331,7 +334,8 @@ const Stem = (() => {
   document.querySelectorAll(".microfoon").forEach((knop) => {
     knop.onclick = () => { if (modus === "uit") { onthoud("aan"); aan(); } else { onthoud("uit"); uit(); } };
   });
-  $("ring-knop").onclick = $("bol").onclick = onderbreek;
+  $("ring-knop").onclick = () => { if (modus === "gesprek" && doof) onderbreek(); else location.hash = "info"; };
+  $("bol").onclick = onderbreek;
   document.addEventListener("visibilitychange", () => { if (!document.hidden && overgenomen) aan(); });
 
   return {

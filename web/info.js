@@ -121,13 +121,32 @@ const Info = (() => {
     const kleur = (a) => `rgb(${licht} / ${a})`;
     c.setTransform(schaal, 0, 0, schaal, b / 2 * schaal, h / 2 * schaal);
     c.clearRect(-b / 2, -h / 2, b, h);
-    const r = Math.min(h * 0.4, b * 0.36) * (1 + geluid * 0.08);
+    const r = Math.min(h * 0.27, b * 0.27) * (1 + geluid * 0.08);
     const gloed = c.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.3);
     gloed.addColorStop(0, kleur(0.05));
     gloed.addColorStop(0.72, kleur(0.24));
     gloed.addColorStop(1, kleur(0));
     c.fillStyle = gloed;
     c.fillRect(-b / 2, -h / 2, b, h);
+
+    const boog = (straal, van, lang, breed, stijlkleur, streep = []) => {
+      c.beginPath();
+      c.arc(0, 0, r * straal, van, van + lang);
+      c.lineWidth = breed;
+      c.strokeStyle = stijlkleur;
+      c.setLineDash(streep);
+      c.stroke();
+      c.setLineDash([]);
+    };
+    const grijs = (a) => `rgb(155 157 168 / ${a})`, vol = Math.PI * 2;
+    boog(1.18, 0, vol, 1, grijs(0.35));
+    boog(1.34, tijd / 4000, vol * 0.3, 3, kleur(0.85));
+    boog(1.34, tijd / 4000 + Math.PI, vol * 0.18, 3, kleur(0.85));
+    boog(1.45, -tijd / 9000, vol, 6, grijs(0.45), [1.5, 7]);
+    boog(1.6, tijd / 7000, vol * 0.62, 1.5, kleur(0.55));
+    boog(1.6, tijd / 7000 + vol * 0.7, vol * 0.2, 1.5, grijs(0.7));
+    boog(1.73, -tijd / 12000, vol * 0.12, 4, grijs(0.55));
+    boog(1.73, -tijd / 12000 + Math.PI, vol * 0.12, 4, grijs(0.55));
 
     const draai = tijd / 9000, kantel = 0.35;
     const plaats = ([x, y, z], hoek) => {

@@ -10,7 +10,7 @@ from kern.instellingen import InstellingFout
 
 KLEUREN = {
     "blauw": "56 169 255", "cyaan": "45 220 245", "groen": "70 224 160",
-    "goud": "242 190 90", "rood": "255 110 100",
+    "goud": "242 190 90", "rood": "255 48 66",
 }
 GROOTTES = {"klein": "15px", "normaal": "16px", "groot": "19px"}
 

@@ -101,6 +101,7 @@ async function laadStatus() {
   kiesAi(gekozen || status.standaard);
   $("ai").hidden = status.ai.length < 2;
   const stem = status.modules.includes("stem");
+  document.body.classList.toggle("stem", stem);
   // Met de stem opent het infoscherm vanzelf na "Hey Ultron". Zonder stem is er een knop voor nodig.
   $("naar-info").hidden = stem || !status.modules.includes("infoscherm");
   document.querySelectorAll(".microfoon").forEach((knop) => { knop.hidden = !stem; });
@@ -207,6 +208,7 @@ function nieuwGesprek() {
   gesprekId = null;
   aantal = 0;
   zetBezig(false);
+  document.body.classList.remove("typen");
   $("titel").textContent = "";
   $("berichten").replaceChildren();
   document.body.classList.add("leeg");
@@ -363,10 +365,20 @@ $("tekst").onkeydown = (e) => {
 $("stop").onclick = () => {
   if (gesprekId) api(`/api/gesprekken/${gesprekId}/stop`, { methode: "POST" }).catch((f) => meld(f.message));
 };
-for (const id of ["nieuw", "nieuw-onder"]) $(id).onclick = () => { menu(false); nieuwGesprek(); };
+// Met de stem is het lege startscherm alleen de ring; wil je typen, dan komt de tekstbalk erbij.
+function typen() {
+  menu(false);
+  nieuwGesprek();
+  document.body.classList.add("typen");
+  location.hash = "";
+  $("tekst").focus();
+}
+$("nieuw").onclick = typen;
+$("nieuw-onder").onclick = () => { menu(false); nieuwGesprek(); };
 $("naar-info").onclick = () => { location.hash = "info"; };
-$("naar-chat").onclick = () => { location.hash = ""; };
-$("snel-nieuw").onclick = () => { nieuwGesprek(); location.hash = ""; };
+$("naar-chat").onclick = () => { if (!bezig) nieuwGesprek(); location.hash = ""; };
+$("snel-nieuw").onclick = typen;
+$("snel-gesprekken").onclick = () => { menu(true); laadLijst().catch(() => {}); };
 $("snel-laatste").onclick = async () => {
   try {
     const [laatste] = await api("/api/gesprekken");

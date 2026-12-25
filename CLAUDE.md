@@ -88,7 +88,10 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   Tailscale Funnel, nooit poorten openen op de router.
 - Voor Tailscale moet de volledige naam van de Mac bij `toegestane_namen` staan.
 - Het infoscherm toont alleen echte gegevens. Nooit verzonnen cijfers of nepstatussen.
-- Uiterlijk: donker, blauwe ring (start) en bol (info), naar voorbeeldfoto's van de eigenaar.
+- Uiterlijk (wens van de eigenaar, 2026-12-25): donker rood en grijs, veel ringen om de ring en de bol,
+  ULTRON als eigen getekende letters (`.merk`, geen lettertypebestand). Met de stem toont het startscherm
+  alleen de ring: geen tekstbalk, knoppen of tekst, behalve bij een probleem. Een klik op de ring opent het
+  infoscherm; typen en eerdere gesprekken zitten daar onder Snelknoppen.
   Kleur, tekstgrootte en animaties staan onder `[uiterlijk]`. Houd animaties licht.
 - Agenten: de code doet het werk, het rekenen en het antwoord. Het AI-model kiest hooguit welke functie
   past, en alleen bij twijfel. Verwijderen gebeurt nooit op een gok van het model.
