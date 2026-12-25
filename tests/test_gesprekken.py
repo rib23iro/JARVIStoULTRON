@@ -58,6 +58,13 @@ def test_persoonlijkheid_en_taal(client):
     assert "clothing brand" not in systeem  # merk.md is nog leeg
 
 
+def test_gesproken_vraag_en_klok(client):
+    stuur(client)
+    assert "read aloud" not in client.ai.gezien[0] and "It is now" in client.ai.gezien[0]
+    stuur(client, gesproken=True)
+    assert "read aloud" in client.ai.gezien[0]
+
+
 def test_nooit_vanzelf_naar_betaald(client):
     betaald = NepAI()
     client.jarvis.ai["ai_claude"] = betaald

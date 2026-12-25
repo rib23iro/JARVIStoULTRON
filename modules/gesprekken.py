@@ -34,15 +34,23 @@ def nu() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def systeemtekst(inst) -> str:
-    """Persoonlijkheid + merkinfo + datum + taal, telkens vers uit config/."""
+def systeemtekst(inst, gesproken: bool = False) -> str:
+    """Persoonlijkheid + merkinfo + taal + tijd, telkens vers uit config/."""
     delen = [inst.document("persoonlijkheid.md")]
     if merk := inst.document("merk.md"):
         delen.append(f"Background on the user's clothing brand:\n{merk}")
-    delen.append(f"Today is {datetime.now():%A %d %B %Y}.")
     delen.append(
         f"Always answer in {inst.tekst('algemeen', 'antwoordtaal')}, even when the user writes in "
         "another language, unless the user explicitly asks for a different language."
+    )
+    if gesproken:
+        delen.append(
+            "This is a spoken conversation and your answer is read aloud: use one or two short "
+            "sentences, without lists, symbols or code."
+        )
+    delen.append(
+        f"You have a clock. It is now {datetime.now():%H:%M on %A %d %B %Y}. "
+        "Use it for questions about time or date, and do not mention it otherwise."
     )
     return "\n\n".join(d for d in delen if d)
 
@@ -72,6 +80,7 @@ class NieuwBericht(BaseModel):
     ai: str
     tekst: str = Field(default="", max_length=40000)
     gesprek_id: int | None = None
+    gesproken: bool = False  # de vraag is ingesproken en het antwoord wordt voorgelezen
     opnieuw: bool = False  # beantwoord de laatste, onbeantwoorde vraag alsnog
 
 
@@ -100,7 +109,7 @@ def start(jarvis) -> None:
         )
         db.execute("UPDATE gesprekken SET gewijzigd = ?, ai = ? WHERE id = ?", (nu(), ai, gesprek_id))
 
-    async def beantwoord(gesprek_id, ai_naam, bezig):
+    async def beantwoord(gesprek_id, ai_naam, bezig, gesproken):
         ai = jarvis.ai[ai_naam]
         try:
             with opslag.verbinding() as db:
@@ -109,7 +118,7 @@ def start(jarvis) -> None:
                     (gesprek_id,),
                 ).fetchall()
             berichten = kies_geschiedenis([dict(r) for r in rijen], ai.geschiedenis_tekens)
-            async for stuk in ai.antwoord(systeemtekst(inst), berichten):
+            async for stuk in ai.antwoord(systeemtekst(inst, gesproken), berichten):
                 bezig.tekst += stuk
                 bezig.wachtrij.put_nowait({"stuk": stuk})
             if not bezig.tekst.strip():
@@ -157,7 +166,7 @@ def start(jarvis) -> None:
                 {"naam": naam, "label": ai.label, "betaald": ai.betaald, "reden": reden}
                 for (naam, ai), reden in zip(jarvis.ai.items(), redenen)
             ],
-            "infoscherm": "infoscherm" in jarvis.geladen,
+            "modules": jarvis.geladen,
             "modulefouten": jarvis.modulefouten,
         }
 
@@ -227,7 +236,7 @@ def start(jarvis) -> None:
 
         gesprek_id = gesprek["id"]
         bezig = lopend[gesprek_id] = Lopend()
-        bezig.taak = asyncio.create_task(beantwoord(gesprek_id, nieuw.ai, bezig))
+        bezig.taak = asyncio.create_task(beantwoord(gesprek_id, nieuw.ai, bezig, nieuw.gesproken))
 
         def klaar(_):
             lopend.pop(gesprek_id, None)

@@ -3,4 +3,6 @@ uvicorn==0.54.0
 anthropic==2.25.0
 httpx2==2.14.0
 psutil==7.2.2
+pywhispercpp==1.5.1
+numpy==2.2.6
 pytest==8.4.2

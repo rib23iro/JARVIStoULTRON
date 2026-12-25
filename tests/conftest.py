@@ -12,7 +12,8 @@ sys.path.insert(0, str(PROJECT))
 
 @pytest.fixture
 def basismap(tmp_path):
-    shutil.copytree(PROJECT / "config", tmp_path / "config")
+    # Vaste proefinstellingen, zodat je config/ vrij kunt aanpassen zonder tests te breken.
+    shutil.copytree(PROJECT / "tests" / "proefconfig", tmp_path / "config")
     return tmp_path
 
 

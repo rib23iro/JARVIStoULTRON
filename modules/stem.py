@@ -1,0 +1,167 @@
+"""Stem: Jarvis verstaat je (Whisper) en praat terug (de ingebouwde stem van macOS).
+
+Alles gebeurt op deze Mac, gratis en zonder internet. Geluid wordt nooit bewaard. Wat hij
+hoort terwijl hij op "Hey Jarvis" wacht, wordt meteen vergeten als het niet voor hem is.
+"""
+
+import asyncio
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+
+from fastapi import HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from kern.instellingen import InstellingFout
+from kern.paneel import FOUT, GOED, paneel, regel
+
+MODEL = "ggml-base.bin"
+RITME = 16000              # geluidsmetingen per seconde die Whisper verwacht
+MAX_BYTES = 30 * RITME * 2  # 30 seconden
+
+WEKWOORD = re.compile(
+    r"^\W*(?:(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+)?(?:d?jarvis|jervis|javis|jarvi[sz]|jarfis)\b\W*(.*)$",
+    re.I | re.S,
+)
+
+
+def zoek_wekwoord(tekst: str) -> tuple[bool, str]:
+    """'Hey Jarvis, hoe laat is het?' -> (True, 'hoe laat is het?')"""
+    gevonden = WEKWOORD.match(tekst)
+    return (True, gevonden.group(1).strip()) if gevonden else (False, "")
+
+
+def schoon_gehoord(tekst: str) -> str:
+    """Whisper schrijft geluiden als [BLANK_AUDIO] of (music). Dat is geen spraak."""
+    return " ".join(re.sub(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪", " ", tekst).split())
+
+
+def schoon_om_te_spreken(tekst: str) -> str:
+    tekst = re.sub(r"```.*?(```|$)", " (code on your screen) ", tekst, flags=re.S)
+    tekst = re.sub(r"https?://\S+", "link", tekst)
+    tekst = re.sub(r"[*_`#>|\[\]]", "", tekst)  # opmaak, en ook opdrachten aan 'say' zoals [[...]]
+    return " ".join(tekst.split())
+
+
+class Luisteraar:
+    def __init__(self, pad: Path, taal: str):
+        self.pad, self.taal = pad, taal
+        self._model = None
+        self._slot = threading.Lock()  # één opname tegelijk
+
+    def reden(self) -> str | None:
+        return None if self.pad.exists() else "Het spraakmodel ontbreekt. Start Jarvis opnieuw met start.command."
+
+    def laad(self) -> None:
+        with self._slot:
+            self._laad()
+
+    def _laad(self) -> None:
+        if self._model is None:
+            from pywhispercpp.model import Model
+
+            self._model = Model(
+                str(self.pad), n_threads=4, print_realtime=False, print_progress=False,
+                redirect_whispercpp_logs_to=None,
+            )
+
+    def versta(self, geluid: bytes) -> str:
+        import numpy as np
+
+        golf = np.frombuffer(geluid, np.int16).astype(np.float32) / 32768
+        golf = np.concatenate([golf, np.zeros(RITME // 2, np.float32)])
+        with self._slot:
+            self._laad()
+            # temperature_inc=0: bij geruis niet eindeloos opnieuw proberen
+            delen = self._model.transcribe(golf, language=self.taal, no_context=True, temperature_inc=0.0)
+        return schoon_gehoord(" ".join(d.text for d in delen))
+
+
+class Spreker:
+    def __init__(self, stem: str, tempo: int):
+        self.stem, self.tempo = stem, tempo
+
+    def reden(self) -> str | None:
+        return None if shutil.which("say") else "Praten werkt alleen op een Mac."
+
+    def spreek(self, tekst: str) -> bytes:
+        with tempfile.TemporaryDirectory() as map_:
+            pad = Path(map_) / "stem.wav"
+            try:
+                klaar = subprocess.run(
+                    ["say", "-v", self.stem, "-r", str(self.tempo), "-o", str(pad),
+                     "--file-format=WAVE", "--data-format=LEI16@22050", "-f", "-"],
+                    input=tekst.encode(), capture_output=True, timeout=30,
+                )
+            except (OSError, subprocess.TimeoutExpired) as fout:
+                raise RuntimeError("De stem van je Mac reageert niet.") from fout
+            if klaar.returncode or not pad.exists():
+                raise RuntimeError(f"De stem '{self.stem}' werkt niet. Controleer [stem] in instellingen.ini.")
+            return pad.read_bytes()
+
+
+class SpreekVerzoek(BaseModel):
+    tekst: str = Field(max_length=2000)
+
+
+def start(jarvis) -> None:
+    inst, app = jarvis.instellingen, jarvis.app
+    taal = inst.tekst("stem", "taal").lower()
+    if taal not in ("auto", "en", "nl"):
+        raise InstellingFout(f"'taal' onder [stem] moet auto, en of nl zijn, maar er staat '{taal}'.")
+    vervolg = inst.getal("stem", "vervolg_seconden")
+    luisteraar = Luisteraar(inst.datamap / "modellen" / MODEL, taal)
+    spreker = Spreker(inst.tekst("stem", "stem"), inst.getal("stem", "tempo"))
+    jarvis.stem = (luisteraar, spreker)
+    tegelijk = asyncio.Semaphore(2)
+
+    def info_paneel():
+        delen = [("Luisteren", luisteraar, "Klaar, op je eigen Mac"), ("Praten", spreker, spreker.stem)]
+        return paneel("Stem", [
+            regel(naam, deel.reden() or goed, FOUT if deel.reden() else GOED) for naam, deel, goed in delen
+        ])
+
+    jarvis.panelen["stem"] = info_paneel
+
+    @app.get("/api/stem")
+    def status():
+        return {"reden": luisteraar.reden() or spreker.reden(), "vervolg_seconden": vervolg}
+
+    @app.post("/api/stem/klaarzetten")
+    async def klaarzetten():
+        if reden := luisteraar.reden():
+            raise HTTPException(503, reden)
+        await asyncio.to_thread(luisteraar.laad)
+        return {"klaar": True}
+
+    @app.post("/api/stem/luister")
+    async def luister(request: Request, wekwoord: bool = False):
+        if reden := luisteraar.reden():
+            raise HTTPException(503, reden)
+        geluid = bytearray()
+        async for stuk in request.stream():
+            geluid += stuk
+            if len(geluid) > MAX_BYTES:
+                raise HTTPException(413, "Dat was te lang. Praat maximaal 30 seconden achter elkaar.")
+        if len(geluid) % 2:
+            raise HTTPException(400, "Dit is geen geldige opname.")
+        tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""
+        if not wekwoord:
+            return {"tekst": tekst, "gewekt": True}
+        gewekt, opdracht = zoek_wekwoord(tekst)
+        return {"tekst": opdracht, "gewekt": gewekt}  # niet voor Jarvis? Dan gaat de tekst nergens heen.
+
+    @app.post("/api/stem/spreek")
+    async def spreek(verzoek: SpreekVerzoek):
+        tekst = schoon_om_te_spreken(verzoek.tekst)
+        if not re.search(r"\w", tekst):
+            return Response(status_code=204)
+        async with tegelijk:
+            try:
+                geluid = await asyncio.to_thread(spreker.spreek, tekst)
+            except RuntimeError as fout:
+                raise HTTPException(503, str(fout)) from fout
+        return Response(geluid, media_type="audio/wav")

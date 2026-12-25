@@ -18,6 +18,8 @@ chmod 600 .env
 
 .venv/bin/python wachtwoord.py --alleen-eerste-keer || exit 1
 
+.venv/bin/python stem_model.py
+
 poort=$(sed -n 's/^poort *= *//p' config/instellingen.ini)
 ( sleep 3; open "http://localhost:${poort:-8000}" ) &
 

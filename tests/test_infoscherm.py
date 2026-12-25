@@ -54,5 +54,5 @@ def test_backup_maken(maak_client):
 def test_infoscherm_uitzetten(maak_client, wijzig):
     wijzig("infoscherm = aan", "infoscherm = uit")
     client = maak_client()
-    assert client.get("/api/status").json()["infoscherm"] is False
+    assert "infoscherm" not in client.get("/api/status").json()["modules"]
     assert client.get("/api/info").status_code == 404

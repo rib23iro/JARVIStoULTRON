@@ -21,3 +21,16 @@ def test_sleutel_komt_nooit_in_de_browser(maak_client, basismap):
     client = maak_client()
     for pad in ["/api/status", "/api/gesprekken", "/", "/app.js", "/.env", "/../.env"]:
         assert "geheim-proefje" not in client.get(pad).text
+
+
+def test_echte_instellingen_zijn_geldig(tmp_path):
+    """Je eigen config/ moet kunnen starten (in een tijdelijke map, zonder je gegevens)."""
+    import shutil
+
+    from conftest import PROJECT
+    from kern.jarvis import bouw
+
+    shutil.copytree(PROJECT / "config", tmp_path / "config")
+    jarvis = bouw(tmp_path)
+    assert jarvis.modulefouten == {}
+    assert jarvis.instellingen.tekst("ai", "standaard") in jarvis.ai

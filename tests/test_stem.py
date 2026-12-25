@@ -1,0 +1,81 @@
+"""Zonder echte microfoon, model of stem: die zijn hier nagebootst."""
+
+import pytest
+
+from modules.stem import schoon_gehoord, schoon_om_te_spreken, zoek_wekwoord
+
+
+@pytest.mark.parametrize("gehoord, opdracht", [
+    ("Hey Jarvis, what time is it?", "what time is it?"),
+    ("hey, Jarvis. Hoe laat is het?", "Hoe laat is het?"),
+    ("Jarvis tell me a joke", "tell me a joke"),
+    ("Hey Jarvis.", ""),
+])
+def test_wekwoord(gehoord, opdracht):
+    assert zoek_wekwoord(gehoord) == (True, opdracht)
+
+
+@pytest.mark.parametrize("gehoord", [
+    "The service was great", "Hey Travis, how are you?", "I was talking about Jarvis yesterday", "", "Jarvisson",
+])
+def test_niet_voor_jarvis(gehoord):
+    assert zoek_wekwoord(gehoord) == (False, "")
+
+
+def test_schoonmaken():
+    assert schoon_gehoord("[BLANK_AUDIO] (music) Hello  there") == "Hello there"
+    assert schoon_om_te_spreken("**Tea** [[slnc 9000]] at `five`") == "Tea slnc 9000 at five"
+    assert "print" not in schoon_om_te_spreken("Look: ```python\nprint(1)\n``` done")
+
+
+class NepLuisteraar:
+    def __init__(self, tekst):
+        self.tekst = tekst
+
+    def __call__(self, geluid):
+        return self.tekst
+
+
+@pytest.fixture
+def client(maak_client):
+    c = maak_client()
+    c.luisteraar, c.spreker = c.jarvis.stem
+    c.luisteraar.pad.parent.mkdir(parents=True)
+    c.luisteraar.pad.touch()
+    return c
+
+
+def test_luisteren(client):
+    client.luisteraar.versta = NepLuisteraar("Hey Jarvis, tea please")
+    r = client.post("/api/stem/luister", content=b"\0\0" * 100).json()
+    assert r == {"tekst": "Hey Jarvis, tea please", "gewekt": True}
+    r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100).json()
+    assert r == {"tekst": "tea please", "gewekt": True}
+
+
+def test_wat_niet_voor_jarvis_is_wordt_vergeten(client):
+    client.luisteraar.versta = NepLuisteraar("my secret plans")
+    r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100)
+    assert r.json() == {"tekst": "", "gewekt": False}
+    assert client.get("/api/gesprekken").json() == []
+    assert b"secret plans" not in client.jarvis.opslag.pad.read_bytes()
+
+
+def test_te_lange_of_kapotte_opname(client):
+    assert client.post("/api/stem/luister", content=b"\0" * (31 * 32000)).status_code == 413
+    assert client.post("/api/stem/luister", content=b"\0").status_code == 400
+
+
+def test_spreken(client):
+    client.spreker.spreek = lambda tekst: b"RIFF" + tekst.encode()
+    r = client.post("/api/stem/spreek", json={"tekst": "**Good** evening."})
+    assert r.headers["content-type"] == "audio/wav" and r.content == b"RIFFGood evening."
+    assert client.post("/api/stem/spreek", json={"tekst": "***"}).status_code == 204
+
+
+def test_ontbrekend_model_en_uitzetten(maak_client, wijzig):
+    client = maak_client()
+    assert "spraakmodel ontbreekt" in client.get("/api/stem").json()["reden"]
+    assert client.post("/api/stem/luister", content=b"\0\0").status_code == 503
+    wijzig("stem = aan", "stem = uit")
+    assert maak_client().get("/api/stem").status_code == 404
