@@ -5,6 +5,7 @@ letterlijk uit Wikipedia (gratis, geen account). Het AI-model verzint hier niets
 Uit te zetten: uitleg = uit onder [modules]; alleen Wikipedia: wikipedia = uit onder [uitleg].
 """
 
+import asyncio
 import logging
 import re
 from collections import OrderedDict
@@ -18,7 +19,7 @@ from kern.agenten import Agent, MetBeeld
 log = logging.getLogger("jarvis")
 
 WIKI = "https://en.wikipedia.org/w/api.php"
-PLAATJES_VAN = "upload.wikimedia.org"
+PLAATJES_VAN = ("upload.wikimedia.org", "thumb.wikimedia.org")
 SOORTEN = ("image/jpeg", "image/png", "image/webp", "image/gif")
 MAX_PLAATJE = 4_000_000
 BEWAAR_PLAATJES = 6
@@ -47,6 +48,7 @@ def onderwerp(vraag: str) -> str | None:
     rest = gevonden["rest"].strip(" .?!")
     rest = re.sub(r"(?: to me| for me|,? please)+$", "", rest, flags=re.I)
     rest = re.sub(r"^(?:how|what|why) (?:(?:does|do|did|is|are) )?", "", rest, flags=re.I)
+    rest = re.sub(r"^(?:causes?|makes?|happens?(?: (?:when|if|to|during|in|inside))?) ", "", rest, flags=re.I)
     rest = re.sub(r"\b(?:the|a|an)\b", "", rest, flags=re.I)
     rest = re.sub(r"\s+(?:works?|is|are)$", "", " ".join(rest.split()), flags=re.I)
     return rest or None
@@ -111,6 +113,22 @@ def _kop(zin: str) -> str:
     return " ".join(woorden[:4]).rstrip(",.;:") + ("…" if len(woorden) > 4 else "")
 
 
+VOORZETSEL = set("of in on at for from to by with without between and or through during inside is are was".split())
+
+
+def titels(gezocht: str) -> list[str]:
+    """Mogelijke titels, langste eerst: 'black holes form' -> black holes form, black holes, black.
+    Nooit knippen vóór 'of', 'in' en dergelijke: 'history of rome' gaat niet over 'history'."""
+    w = [x for x in re.sub(r"[|#<>\[\]{}]", " ", gezocht).split()]
+    uit = []
+    for n in range(len(w), 0, -1):
+        rest = w[n].lower() if n < len(w) else ""
+        if w[n - 1].lower() in VOORZETSEL or (rest in VOORZETSEL and rest not in ("is", "are", "was")):
+            continue
+        uit.append(" ".join(w[:n]))
+    return uit
+
+
 def _past(gezocht: str, titel: str) -> bool:
     """Wikipedia geeft altijd wel iets terug. Deelt de titel geen woord met de vraag, dan liever niets."""
     stam = lambda t: {w[:5] for w in re.findall(r"[a-z0-9]{3,}", t.lower())}
@@ -125,6 +143,7 @@ class Uitleg:
         naam = f"Ultron/1.0 ({contact}) httpx2" if contact else "Ultron/1.0 (private single-user assistant) httpx2"
         self.plaatjes: OrderedDict[int, tuple[bytes, str]] = OrderedDict()  # alleen in het geheugen
         self._nummer = 0
+        self.wacht = 1.0
         self._http = lambda: httpx2.AsyncClient(
             transport=transport, timeout=httpx2.Timeout(8, connect=4), headers={"User-Agent": naam})
 
@@ -137,7 +156,7 @@ class Uitleg:
             if herken.search(gezocht) or herken.search(vraag):
                 eigen = EIGEN_ONDERWERPEN[scene]
                 return MetBeeld(" ".join(s["tekst"] for s in eigen["stappen"]), {"scene": scene, **eigen})
-        if not self.wikipedia or EIGEN.search(gezocht) or len(gezocht.split()) > 6:
+        if not self.wikipedia or EIGEN.search(gezocht) or len(gezocht.split()) > 10:
             return None
         return await self._zoek(gezocht)
 
@@ -145,17 +164,10 @@ class Uitleg:
         """None als het niet lukt: dan antwoordt het AI-model gewoon."""
         try:
             async with self._http() as http:
-                r = await http.get(WIKI, params={
-                    "action": "query", "format": "json", "formatversion": "2",
-                    "generator": "search", "gsrsearch": gezocht, "gsrlimit": "1",
-                    "prop": "extracts|pageimages|description|info", "inprop": "url",
-                    "exintro": "1", "explaintext": "1", "piprop": "thumbnail", "pithumbsize": "960",  # een standaardmaat van Wikimedia
-                })
-                r.raise_for_status()
-                pagina = r.json()["query"]["pages"][0]
-                titel, delen = pagina["title"], zinnen(pagina.get("extract", ""))
-                if not delen or not _past(gezocht, titel):
+                pagina = await self._artikel(http, gezocht)
+                if pagina is None:
                     return None
+                titel, delen = pagina["title"], zinnen(pagina["extract"])
                 plaatje = await self._plaatje(http, pagina.get("thumbnail", {}).get("source", ""))
         except (httpx2.HTTPError, ValueError, LookupError, TypeError, AttributeError) as fout:
             log.warning("Wikipedia niet bereikt (%s)", type(fout).__name__)
@@ -179,10 +191,45 @@ class Uitleg:
         }
         return MetBeeld(" ".join(s["tekst"] for s in stappen if s.get("voorlezen")), beeld)
 
+    async def _vraag(self, http, **wat) -> dict:
+        r = await http.get(WIKI, params={
+            "action": "query", "format": "json", "formatversion": "2", **wat,
+            "prop": "extracts|pageimages|description|info|pageprops", "inprop": "url", "ppprop": "disambiguation",
+            "exintro": "1", "explaintext": "1", "exlimit": "max",
+            "piprop": "thumbnail", "pithumbsize": "960",  # een standaardmaat van Wikimedia
+        })
+        r.raise_for_status()
+        return r.json().get("query", {})
+
+    async def _artikel(self, http, gezocht) -> dict | None:
+        """Eerst het onderwerp zelf als titel; pas daarna zoeken, want dat geeft vaker een verkeerd artikel."""
+        def goed(p):
+            return "missing" not in p and "disambiguation" not in p.get("pageprops", {}) and zinnen(p.get("extract", ""))
+
+        if namen := titels(gezocht):
+            antwoord = await self._vraag(http, titles="|".join(namen), redirects="1")
+            naar = {x["from"]: x["to"] for soort in ("normalized", "redirects") for x in antwoord.get(soort, [])}
+            paginas = {p["title"]: p for p in antwoord.get("pages", [])}
+            for naam in namen:
+                for _ in range(3):  # hoofdletter goedzetten, dan hooguit een paar doorverwijzingen
+                    naam = naar.get(naam, naam)
+                if naam in paginas and goed(paginas[naam]):
+                    return paginas[naam]
+        for poging in range(3):  # zoeken geeft soms zomaar een leeg antwoord
+            if poging:
+                await asyncio.sleep(self.wacht)
+            paginas = (await self._vraag(http, generator="search", gsrsearch=gezocht, gsrlimit="8")).get("pages", [])
+            for p in sorted(paginas, key=lambda p: (not p["title"].lower().startswith(gezocht.lower()), p.get("index", 0))):
+                if goed(p) and _past(gezocht, p["title"]):
+                    return p
+            if paginas:
+                break
+        return None
+
     async def _plaatje(self, http, adres: str) -> str | None:
         """De server haalt het plaatje op; zo praat je browser alleen met Ultron zelf."""
         delen = urlsplit(adres)
-        if delen.scheme != "https" or delen.hostname != PLAATJES_VAN:
+        if delen.scheme != "https" or delen.hostname not in PLAATJES_VAN:
             return None
         try:
             r = await http.get(adres)

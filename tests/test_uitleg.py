@@ -6,11 +6,12 @@ import json
 import httpx2
 import pytest
 
-from modules.uitleg import EIGEN_ONDERWERPEN, Uitleg, onderwerp
+from modules.uitleg import EIGEN_ONDERWERPEN, Uitleg, onderwerp, titels
 
 
 class NepWiki:
-    def __init__(self, titel="Volcano", plaatje="https://upload.wikimedia.org/x.jpg", kapot=False):
+    def __init__(self, titel="Volcano", plaatje="https://thumb.wikimedia.org/x.jpg", kapot=False, alleen_zoeken=False, leeg=0):
+        self.alleen_zoeken, self.leeg, self.gezocht = alleen_zoeken, leeg, 0
         self.titel, self.plaatje, self.kapot = titel, plaatje, kapot
         self.gevraagd = []
         self.transport = httpx2.MockTransport(self._antwoord)
@@ -21,7 +22,19 @@ class NepWiki:
             raise httpx2.ConnectError("geen internet", request=verzoek)
         if verzoek.url.host != "en.wikipedia.org":
             return httpx2.Response(200, content=b"plaatje", headers={"content-type": "image/jpeg"})
-        return httpx2.Response(200, json={"query": {"pages": [{
+        if "titles" in verzoek.url.params:
+            namen = verzoek.url.params["titles"].split("|")
+            normaal = [{"from": n, "to": n[0].upper() + n[1:]} for n in namen]
+            if not ({"volcano", "volcanoes"} & set(namen)) or self.alleen_zoeken:
+                return httpx2.Response(200, json={"query": {"normalized": normaal, "pages": [
+                    {"title": n["to"], "missing": True} for n in normaal]}})
+            doorverwijzing = {"normalized": normaal, "redirects": [{"from": "Volcanoes", "to": "Volcano"}]}
+        else:
+            self.gezocht += 1
+            if self.gezocht <= self.leeg:
+                return httpx2.Response(200, json={"batchcomplete": True})
+            doorverwijzing = {}
+        return httpx2.Response(200, json={"query": {**doorverwijzing, "pages": [{
             "title": self.titel, "description": "Opening in the crust",
             "extract": "A volcano (from Latin) is a vent in the crust. Lava can escape through it. Ash can too.",
             "thumbnail": {"source": self.plaatje}, "fullurl": "https://en.wikipedia.org/wiki/Volcano",
@@ -59,6 +72,30 @@ def test_eigen_animatie_zonder_internet(tekst, scene):
     assert not nep.gevraagd
 
 
+@pytest.mark.parametrize("gezocht, verwacht", [
+    ("volcano is burst", ["volcano is burst", "volcano"]),
+    ("black holes form", ["black holes form", "black holes", "black"]),
+    ("history of rome", ["history of rome"]),
+])
+def test_titels(gezocht, verwacht):
+    assert titels(gezocht) == verwacht
+
+
+def test_verkeerd_verstane_vraag_vindt_toch_het_onderwerp():
+    nep = NepWiki()  # zo verstond hij de eigenaar echt, en toen kwam er geen scherm
+    antwoord = vraag(Uitleg(transport=nep.transport), "explain to me how volcano is burst.")
+    assert antwoord.beeld["titel"] == "Volcano" and antwoord.beeld["plaatje"]
+    assert nep.gezocht == 0
+
+
+def test_leeg_zoekantwoord_nog_een_keer():
+    nep = NepWiki(alleen_zoeken=True, leeg=1)
+    uitleg = Uitleg(transport=nep.transport)
+    uitleg.wacht = 0
+    assert vraag(uitleg, "Tell me about volcanoes").beeld["titel"] == "Volcano"
+    assert nep.gezocht == 2
+
+
 def test_wikipedia():
     nep = NepWiki()
     antwoord = vraag(Uitleg(transport=nep.transport), "Tell me about volcanoes")
@@ -78,7 +115,7 @@ def test_gewoon_gesprek_gaat_niet_naar_wikipedia(tekst):
     assert not nep.gevraagd
 
 
-@pytest.mark.parametrize("nep", [NepWiki(kapot=True), NepWiki(titel="Something else")])
+@pytest.mark.parametrize("nep", [NepWiki(kapot=True), NepWiki(titel="Something else", alleen_zoeken=True)])
 def test_geen_antwoord_dan_het_ai_model(nep):
     assert vraag(Uitleg(transport=nep.transport), "Tell me about volcanoes") is None
 

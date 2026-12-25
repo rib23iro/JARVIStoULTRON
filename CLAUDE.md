@@ -21,7 +21,6 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [ ] De eigenaar heeft Whoop echt gekoppeld (sleutels in `.env`, dan "Connect Whoop" op het infoscherm)
 - [x] Uitleg met beeld: eigen scherm met twee animaties (aarde en zon, beurs) en Wikipedia voor de rest
 - [ ] De eigenaar heeft het uitlegscherm met de stem geprobeerd (loopt de stap gelijk met wat hij zegt?)
-- [ ] Wikipedia werkt nog niet betrouwbaar: weigert (403) zonder contactgegevens, zie "Uitleg met beeld"
 - [x] Mac-app met eigen venster en icoon (`~/Applications/Ultron.app`)
 - [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 4. Shopify (alleen lezen),
       5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
@@ -151,7 +150,8 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Andere onderwerpen: letterlijk uit de Engelse Wikipedia. Lukt dat niet, dan antwoordt het AI-model gewoon, zonder
   scherm. Uit te zetten met `wikipedia = uit` onder `[uitleg]`. De server haalt het plaatje op, niet de browser.
 - Wikipedia weigerde zoekopdrachten zonder contactgegevens. De eigenaar vult `WIKIPEDIA_CONTACT` in `.env` zelf in;
-  vul nooit zelf een e-mailadres in. Of het daarmee wel werkt is nog niet getest.
+  vul nooit zelf een e-mailadres in. Daarmee werkt het (getest 2026-12-25).
+- Eerst het onderwerp zelf als titel (`titels()`), dan pas zoeken: zoeken geeft soms een leeg antwoord of een verkeerd artikel.
 
 ## De Mac-app
 
