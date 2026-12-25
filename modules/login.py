@@ -139,8 +139,8 @@ def start(jarvis) -> None:
             if not login.is_geldig(request.cookies.get(COOKIE)):
                 return JSONResponse({"fout": "Log eerst in."}, 401)
         antwoord = await verder(request)
-        if pad.startswith("/api/"):
-            antwoord.headers["Cache-Control"] = "no-store"
+        # Gesprekken nooit bewaren; de pagina zelf altijd op een nieuwe versie controleren.
+        antwoord.headers["Cache-Control"] = "no-store" if pad.startswith("/api/") else "no-cache"
         antwoord.headers["X-Content-Type-Options"] = "nosniff"
         antwoord.headers["Referrer-Policy"] = "no-referrer"
         antwoord.headers["Content-Security-Policy"] = (

@@ -1,7 +1,7 @@
 // Bewaart alleen de lege app, zodat Jarvis ook zonder verbinding opent.
 // Gesprekken (/api/) worden met opzet nooit op het apparaat bewaard.
-const OPSLAG = "jarvis-1";
-const BESTANDEN = ["/", "/app.js", "/stijl.css", "/manifest.webmanifest", "/icoon-180.png", "/icoon-192.png"];
+const OPSLAG = "jarvis-2";
+const BESTANDEN = ["/", "/app.js", "/stijl.css", "/uiterlijk.css", "/manifest.webmanifest", "/icoon-180.png", "/icoon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(OPSLAG).then((c) => c.addAll(BESTANDEN)).then(() => self.skipWaiting()));

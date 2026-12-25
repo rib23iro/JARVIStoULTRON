@@ -4,19 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Jarvis</title>
-  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161a18" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#05090f">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Jarvis">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icoon-192.png">
   <link rel="apple-touch-icon" href="/icoon-180.png">
   <link rel="stylesheet" href="/stijl.css">
+  <link rel="stylesheet" href="/uiterlijk.css">
 </head>
-<body>
+<body class="leeg" data-ring="rust">
+  <template id="ring-tekening">
+    <div class="gloed"></div>
+    <svg class="stippen draait traag" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="176" pathLength="180" stroke-width="2" stroke-dasharray="0.7 4.3"/>
+      <path stroke-width="2" d="M200 12v14M200 374v14M12 200h14M374 200h14"/>
+    </svg>
+    <svg class="bogen draait" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="148" pathLength="360" stroke-width="7" stroke-dasharray="32 328"/>
+      <circle cx="200" cy="200" r="136" pathLength="360" stroke-width="1.5" stroke-dasharray="110 250" stroke-dashoffset="-70"/>
+    </svg>
+    <svg class="bogen draait terug" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="142" pathLength="360" stroke-width="1.5" stroke-dasharray="70 290" stroke-dashoffset="-190"/>
+      <circle cx="200" cy="200" r="154" pathLength="360" stroke-width="1" stroke-dasharray="40 320" stroke-dashoffset="-20"/>
+    </svg>
+    <div class="hart"><span>JARVIS</span></div>
+  </template>
+
   <main id="login" hidden>
+    <div class="ring" aria-hidden="true"></div>
     <form id="login-form">
-      <h1>Jarvis</h1>
+      <h1 class="verborgen">Inloggen bij Jarvis</h1>
       <input type="text" name="username" value="jarvis" autocomplete="username" hidden>
       <label for="wachtwoord">Wachtwoord</label>
       <input id="wachtwoord" type="password" autocomplete="current-password" required>
@@ -26,27 +45,31 @@
   </main>
 
   <div id="jarvis" hidden>
-    <aside id="zijbalk" aria-label="Gesprekken">
+    <aside id="zijbalk" aria-label="Eerdere gesprekken" inert>
       <button id="nieuw" class="hoofdknop">Nieuw gesprek</button>
       <nav id="lijst"></nav>
       <button id="uitloggen" class="stil">Uitloggen</button>
     </aside>
     <div id="waas" hidden></div>
 
-    <section id="chat">
+    <main id="chat">
       <header>
-        <button id="menu" class="stil" aria-label="Gesprekken tonen" aria-expanded="false">☰</button>
-        <h1 id="titel">Jarvis</h1>
+        <h1 id="titel"></h1>
         <select id="ai" aria-label="AI-model"></select>
       </header>
       <p id="melding" role="status" hidden></p>
+      <div id="kern"><div class="ring" role="img" aria-label="Jarvis"></div></div>
       <div id="berichten" aria-live="polite"></div>
       <form id="invoer">
-        <textarea id="tekst" rows="1" placeholder="Bericht aan Jarvis" aria-label="Bericht aan Jarvis" maxlength="40000"></textarea>
+        <textarea id="tekst" rows="1" placeholder="Praat met Jarvis" aria-label="Bericht aan Jarvis" maxlength="40000"></textarea>
         <button id="verstuur" class="hoofdknop">Verstuur</button>
         <button id="stop" class="hoofdknop" type="button" hidden>Stop</button>
       </form>
-    </section>
+      <nav id="dok" aria-label="Menu">
+        <button id="nieuw-onder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nieuw</button>
+        <button id="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Gesprekken</button>
+      </nav>
+    </main>
   </div>
   <script src="/app.js"></script>
 </body>

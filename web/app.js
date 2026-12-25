@@ -28,6 +28,17 @@ async function api(pad, opties = {}) {
   return opties.stroom ? r : r.json();
 }
 
+// ---------- De ring ----------
+document.querySelectorAll(".ring").forEach((el) => el.append($("ring-tekening").content.cloneNode(true)));
+
+// stand: "rust", "denkt" of "spreekt"
+function zetRing(stand) {
+  document.body.dataset.ring = stand;
+  const tempo = { rust: 1, denkt: 5, spreekt: 2 }[stand];
+  document.querySelectorAll(".ring .draait").forEach((el) =>
+    el.getAnimations().forEach((beweging) => { beweging.playbackRate = tempo; }));
+}
+
 // ---------- Schermen ----------
 function toonLogin() {
   beurt++;
@@ -53,6 +64,7 @@ function meld(tekst) {
 
 function zetBezig(aan) {
   bezig = aan;
+  zetRing(aan ? "denkt" : "rust");
   $("verstuur").hidden = aan;
   $("stop").hidden = !aan;
   $("ai").disabled = aan;
@@ -60,6 +72,7 @@ function zetBezig(aan) {
 
 function menu(open) {
   document.body.classList.toggle("menu-open", open);
+  $("zijbalk").inert = !open;
   $("waas").hidden = !open;
   $("menu").setAttribute("aria-expanded", open);
 }
@@ -109,7 +122,8 @@ function opmaak(doel, tekst) {
 }
 
 function voegToe(rol, tekst, ai) {
-  if (!aantal++) $("berichten").replaceChildren();
+  aantal++;
+  document.body.classList.remove("leeg");
   const el = document.createElement("div");
   el.className = `bericht ${rol}`;
   const inhoud = document.createElement("div");
@@ -170,11 +184,9 @@ function nieuwGesprek() {
   gesprekId = null;
   aantal = 0;
   zetBezig(false);
-  $("titel").textContent = "Jarvis";
-  const leeg = document.createElement("p");
-  leeg.className = "leeg";
-  leeg.textContent = "Waarmee kan Jarvis helpen?";
-  $("berichten").replaceChildren(leeg);
+  $("titel").textContent = "";
+  $("berichten").replaceChildren();
+  document.body.classList.add("leeg");
   kiesAi(status.standaard);
   document.querySelectorAll(".gesprek.actief").forEach((e) => e.classList.remove("actief"));
   if (matchMedia("(hover: hover)").matches) $("tekst").focus();
@@ -205,7 +217,7 @@ async function openGesprek(id) {
 async function volg(id, mijn, g) {
   const el = voegToe("assistant", g.concept, g.ai);
   while (mijn === beurt) {
-    if (g.concept) opmaak(el, g.concept); else denkt(el);
+    if (g.concept) { opmaak(el, g.concept); zetRing("spreekt"); } else denkt(el);
     onderaan();
     await new Promise((r) => setTimeout(r, 1200));
     if (mijn !== beurt) return;
@@ -258,7 +270,7 @@ async function vraag(tekst, opnieuw = false) {
           $("titel").textContent = deel.gesprek.titel;
           laadLijst().catch(() => {});
         }
-        if (deel.stuk) { antwoord += deel.stuk; opmaak(el, antwoord); onderaan(); }
+        if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; opmaak(el, antwoord); onderaan(); }
         if (deel.fout) probleem = deel.fout;
         if (deel.klaar) klaar = true;
       }
@@ -326,7 +338,7 @@ $("tekst").onkeydown = (e) => {
 $("stop").onclick = () => {
   if (gesprekId) api(`/api/gesprekken/${gesprekId}/stop`, { methode: "POST" }).catch((f) => meld(f.message));
 };
-$("nieuw").onclick = () => { menu(false); nieuwGesprek(); };
+for (const id of ["nieuw", "nieuw-onder"]) $(id).onclick = () => { menu(false); nieuwGesprek(); };
 $("menu").onclick = () => { menu(true); laadLijst().catch(() => {}); };
 $("waas").onclick = () => menu(false);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu(false); });
