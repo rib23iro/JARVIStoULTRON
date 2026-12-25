@@ -7,6 +7,7 @@ import anthropic
 
 from kern.ai import AFGEKAPT, AIFout
 from kern.instellingen import InstellingFout
+from kern.paneel import FOUT, GOED, LET_OP, paneel, regel
 
 STRUCTUUR = [
     [
@@ -51,6 +52,15 @@ class ClaudeModel:
                 "INSERT INTO claude_verbruik VALUES (?, ?, ?, ?, ?)",
                 (datetime.now().isoformat(timespec="seconds"), self.model, invoer, uitvoer, dollar),
             )
+
+    def info_paneel(self):
+        bedrag, limiet = self.verbruikt(), self.maandlimiet
+        deel = min(100, bedrag / limiet * 100) if limiet else 100
+        stand = FOUT if deel >= 100 else LET_OP if deel >= 80 else GOED
+        return paneel("Kosten Claude", [
+            regel("Deze maand (schatting)", f"${bedrag:.2f} van ${limiet:.2f}", stand, deel=deel),
+            regel("Model", self.model),
+        ])
 
     async def status(self):
         if self._client is None:
@@ -124,3 +134,4 @@ def start(jarvis) -> None:
         inst.getal("ai_claude", "maandlimiet_dollar", float),
         prijs,
     )
+    jarvis.panelen["kosten"] = jarvis.ai["ai_claude"].info_paneel

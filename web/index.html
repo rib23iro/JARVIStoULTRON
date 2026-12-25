@@ -68,9 +68,38 @@
       <nav id="dok" aria-label="Menu">
         <button id="nieuw-onder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nieuw</button>
         <button id="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Gesprekken</button>
+        <button id="naar-info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg>Info</button>
       </nav>
+    </main>
+
+    <main id="info" hidden>
+      <header>
+        <button id="naar-chat" class="hoofdknop">Terug naar Jarvis</button>
+        <div id="info-klok"><strong id="info-tijd"></strong><span id="info-datum"></span></div>
+        <p id="info-stand" role="status"></p>
+      </header>
+      <div id="info-boven">
+        <div id="info-links"></div>
+        <div id="info-midden">
+          <canvas id="bol" aria-hidden="true"></canvas>
+          <h1>JARVIS</h1>
+        </div>
+        <div id="info-rechts"></div>
+      </div>
+      <div id="info-rij">
+        <div id="info-onder"></div>
+        <section class="paneel" id="snel">
+          <h2>Snelknoppen</h2>
+          <button id="snel-nieuw">Nieuw gesprek</button>
+          <button id="snel-laatste">Laatste gesprek openen</button>
+          <button id="snel-backup">Back-up maken</button>
+          <p id="snel-melding" role="status"></p>
+        </section>
+      </div>
+      <div id="info-later"></div>
     </main>
   </div>
   <script src="/app.js"></script>
+  <script src="/info.js"></script>
 </body>
 </html>

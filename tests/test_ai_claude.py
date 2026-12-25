@@ -103,3 +103,11 @@ def test_begrijpelijke_fouten(tmp_path, code, tekst, verwacht):
 def test_weigering(tmp_path):
     with pytest.raises(AIFout, match="niet beantwoorden"):
         verzamel(maak(tmp_path, lambda v: stroom("refusal")))
+
+
+def test_kostenpaneel(tmp_path):
+    m = maak(tmp_path, lambda v: stroom(), limiet=0.001)
+    assert m.info_paneel()["regels"][0]["stand"] == "goed"
+    verzamel(m)
+    regel = m.info_paneel()["regels"][0]
+    assert regel["deel"] == 100 and regel["stand"] == "fout"

@@ -25,6 +25,8 @@ class Jarvis:
         self.opslag = None       # ingevuld door modules/opslag.py
         self.login = None        # ingevuld door modules/login.py
         self.ai = {}             # AI-modules melden zich hier aan: naam -> object
+        self.panelen = {}        # panelen voor het infoscherm: naam -> functie (zie kern/paneel.py)
+        self.geladen = []        # optionele modules die draaien
         self.modulefouten = {}   # modules die niet konden starten: naam -> reden
 
 
@@ -37,6 +39,7 @@ def bouw(basismap: Path) -> Jarvis:
             continue
         try:
             importlib.import_module(f"modules.{naam}").start(jarvis)
+            jarvis.geladen.append(naam)
         except Exception as fout:  # een kapotte module mag de rest niet meenemen
             log.exception("Module %s kon niet starten", naam)
             jarvis.modulefouten[naam] = str(fout)

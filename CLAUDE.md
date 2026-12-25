@@ -7,8 +7,9 @@ programmeert niet: leg alles uit in gewone taal, in het Nederlands, stap voor st
 
 - [x] Fase 1: chatpagina, login, gratis lokaal model (Ollama), Claude als keuze, PWA
 - [x] Ollama en het model staan op de Mac van de eigenaar
-- [ ] De eigenaar heeft Jarvis zelf gestart en geprobeerd
-- [ ] Toegang vanaf de telefoon met Tailscale Serve (pas als fase 1 op de Mac werkt)
+- [x] De eigenaar heeft Jarvis zelf gestart; chatten werkt
+- [x] Startscherm met ring en infoscherm met echte gegevens
+- [ ] Toegang vanaf de telefoon met Tailscale Serve (eigenaar wil dit later doen)
 - [ ] Later, nog NIET bouwen: planning, marketing kledingmerk, stem (ElevenLabs), Whoop,
       Saxo Bank (alleen lezen)
 
@@ -30,9 +31,11 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `config/persoonlijkheid.md`, `config/merk.md` | Karakter van Jarvis en info over het merk |
 | `kern/instellingen.py` | Leest config/ en .env |
 | `kern/jarvis.py` | Laadt de vaste onderdelen en de modules die aan staan |
+| `kern/paneel.py` | De afspraak voor panelen op het infoscherm |
 | `kern/ai.py` | De afspraak waaraan elke AI-module zich houdt |
 | `modules/opslag.py`, `login.py`, `gesprekken.py`, `webpagina.py` | Vaste onderdelen |
 | `modules/ai_lokaal.py`, `ai_claude.py` | AI-modules, uit te zetten onder `[modules]` |
+| `modules/infoscherm.py`, `systeem.py` | Infoscherm en computermeters, ook uit te zetten |
 | `web/` | De webpagina, zonder bouwstap |
 | `data/` | Gegevens en back-ups. Niet in git |
 | `.env` | API-sleutels. Niet in git |
@@ -43,7 +46,10 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
    `jarvis.opslag`, `jarvis.instellingen` en `jarvis.ai`.
 2. Zet `naam = aan` onder `[modules]` en instellingen onder `[naam]`.
 3. Zet adressen onder `/api/`; die zijn dan vanzelf alleen na login bereikbaar.
-4. Schrijf `tests/test_naam.py`, zonder echt internet of echte sleutels.
+4. Iets op het infoscherm tonen? Meld een functie aan in `jarvis.panelen["naam"]`, zie
+   `kern/paneel.py`. De webpagina hoeft niet aangepast te worden. Heeft het paneel dezelfde titel als
+   een naam bij `nog_niet_gekoppeld`, dan verdwijnt het gedimde paneel vanzelf.
+5. Schrijf `tests/test_naam.py`, zonder echt internet of echte sleutels.
 
 Een optionele module die niet kan starten, wordt overgeslagen en op de pagina gemeld.
 
@@ -62,6 +68,9 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - De server luistert alleen op 127.0.0.1. Telefoon via Tailscale Serve (HTTPS). Nooit
   Tailscale Funnel, nooit poorten openen op de router.
 - Voor Tailscale moet de volledige naam van de Mac bij `toegestane_namen` staan.
+- Het infoscherm toont alleen echte gegevens. Nooit verzonnen cijfers of nepstatussen.
+- Uiterlijk: donker, blauwe ring (start) en bol (info), naar voorbeeldfoto's van de eigenaar.
+  Kleur, tekstgrootte en animaties staan onder `[uiterlijk]`. Houd animaties licht.
 - De login is met opzet niet uit te zetten.
 - De service worker bewaart alleen de lege app, nooit gesprekken. Komt er een bestand bij
   in `web/`, zet het dan in `sw.js` en verhoog het nummer in `OPSLAG`.
@@ -76,4 +85,4 @@ Kopieer de map met `data/` en `.env`, zet een HTTPS-doorgeefluik (reverse proxy)
 
 - Python 3.10.0 op deze Mac: pytest 9 werkt daar niet mee, daarom versie 8. Python 3.10
   krijgt geen beveiligingsupdates meer; een nieuwere versie is aan te raden.
-- Git was bij de start niet geïnstalleerd. De eerste commits zijn gemaakt met een hulpprogramma.
+- De Mac heeft 8 GB geheugen en een bijna volle schijf: wees zuinig met grote modellen.

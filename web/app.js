@@ -46,6 +46,7 @@ function toonLogin() {
   $("berichten").replaceChildren();
   $("lijst").replaceChildren();
   $("login").hidden = false;
+  Info.zet(false);
   $("wachtwoord").focus();
 }
 
@@ -55,7 +56,19 @@ async function toonJarvis() {
   await laadStatus();
   await laadLijst();
   nieuwGesprek();
+  kiesScherm();
 }
+
+// Het adres bepaalt het scherm (#info), zodat de terugknop van je telefoon ook werkt.
+function kiesScherm() {
+  if ($("jarvis").hidden) return;
+  const info = location.hash === "#info" && status.infoscherm;
+  $("chat").hidden = info;
+  $("info").hidden = !info;
+  Info.zet(info);
+  if (!info) onderaan(true);
+}
+addEventListener("hashchange", kiesScherm);
 
 function meld(tekst) {
   $("melding").textContent = tekst || "";
@@ -83,6 +96,7 @@ async function laadStatus() {
   status = await api("/api/status");
   $("ai").replaceChildren(...status.ai.map((a) => new Option(a.label, a.naam)));
   kiesAi(gekozen || status.standaard);
+  $("naar-info").hidden = !status.infoscherm;
 }
 
 function kiesAi(naam) {
@@ -339,6 +353,24 @@ $("stop").onclick = () => {
   if (gesprekId) api(`/api/gesprekken/${gesprekId}/stop`, { methode: "POST" }).catch((f) => meld(f.message));
 };
 for (const id of ["nieuw", "nieuw-onder"]) $(id).onclick = () => { menu(false); nieuwGesprek(); };
+$("naar-info").onclick = () => { location.hash = "info"; };
+$("naar-chat").onclick = () => { location.hash = ""; };
+$("snel-nieuw").onclick = () => { nieuwGesprek(); location.hash = ""; };
+$("snel-laatste").onclick = async () => {
+  try {
+    const [laatste] = await api("/api/gesprekken");
+    if (!laatste) { $("snel-melding").textContent = "Er zijn nog geen gesprekken."; return; }
+    location.hash = "";
+    openGesprek(laatste.id);
+  } catch (fout) { $("snel-melding").textContent = fout.message; }
+};
+$("snel-backup").onclick = async () => {
+  try {
+    const { tijd } = await api("/api/backup", { methode: "POST" });
+    $("snel-melding").textContent = `Back-up gemaakt om ${tijd}.`;
+    Info.ververs();
+  } catch (fout) { $("snel-melding").textContent = fout.message; }
+};
 $("menu").onclick = () => { menu(true); laadLijst().catch(() => {}); };
 $("waas").onclick = () => menu(false);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu(false); });
@@ -356,14 +388,10 @@ $("ai").onchange = async () => {
 
 // Terug in de app: toon wat er intussen op je andere apparaat is gebeurd.
 document.addEventListener("visibilitychange", () => {
+  if (!$("jarvis").hidden && !$("info").hidden) Info.zet(!document.hidden);
   if (document.hidden || $("jarvis").hidden || bezig) return;
   laadStatus().catch((f) => meld(f.message));
   if (gesprekId) openGesprek(gesprekId); else laadLijst().catch(() => {});
 });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-
-api("/api/ingelogd").then((s) => (s.ingelogd ? toonJarvis() : toonLogin())).catch((fout) => {
-  toonLogin();
-  $("login-fout").textContent = fout.message;
-});

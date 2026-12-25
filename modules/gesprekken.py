@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from kern.ai import AIFout
+from kern.paneel import paneel, regel
 
 log = logging.getLogger("jarvis")
 
@@ -128,6 +129,24 @@ def start(jarvis) -> None:
             bezig.taak.cancel()
             await asyncio.wait([bezig.taak])
 
+    def info_paneel():
+        with opslag.verbinding() as db:
+            aantal = db.execute("SELECT COUNT(*) FROM gesprekken").fetchone()[0]
+            vandaag = db.execute(
+                "SELECT COUNT(*) FROM berichten WHERE rol = 'user' AND tijd LIKE ?", (f"{nu()[:10]}%",)
+            ).fetchone()[0]
+            recent = db.execute(
+                "SELECT id, titel, gewijzigd FROM gesprekken ORDER BY gewijzigd DESC, id DESC LIMIT 3"
+            ).fetchall()
+        return paneel("Gesprekken", [
+            regel("Totaal bewaard", str(aantal)),
+            regel("Jouw vragen vandaag", str(vandaag)),
+            *(regel(g["titel"], f"{datetime.fromisoformat(g['gewijzigd']):%d-%m %H:%M}", gesprek_id=g["id"])
+              for g in recent),
+        ])
+
+    jarvis.panelen["gesprekken"] = info_paneel
+
     @app.get("/api/status")
     async def status():
         redenen = await asyncio.gather(*(ai.status() for ai in jarvis.ai.values()))
@@ -138,6 +157,7 @@ def start(jarvis) -> None:
                 {"naam": naam, "label": ai.label, "betaald": ai.betaald, "reden": reden}
                 for (naam, ai), reden in zip(jarvis.ai.items(), redenen)
             ],
+            "infoscherm": "infoscherm" in jarvis.geladen,
             "modulefouten": jarvis.modulefouten,
         }
 

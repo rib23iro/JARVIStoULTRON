@@ -76,6 +76,10 @@ class Opslag:
         self._kopieer(doel)
         return doel
 
+    def laatste_backup(self) -> datetime | None:
+        tijden = [p.stat().st_mtime for p in self.backupmap.glob("*.db")]
+        return datetime.fromtimestamp(max(tijden)) if tijden else None
+
     def _dagelijkse_backup(self) -> None:
         doel = self.backupmap / f"{datetime.now():%Y-%m-%d}_dagelijks.db"
         if not doel.exists():
