@@ -1,23 +1,29 @@
-# Jarvis
+# Ultron
 
 Persoonlijke AI-assistent die lokaal op een Mac draait. De eigenaar is beginner en
 programmeert niet: leg alles uit in gewone taal, in het Nederlands, stap voor stap.
+
+Het project heette eerst Jarvis. De eigenaar noemt hem nu Ultron. Intern blijven de oude namen
+bestaan (`kern/jarvis.py`, de variabele `jarvis`, `data/jarvis.db`, de cookie, de projectmap): zo
+gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eigenaar ziet heet Ultron.
 
 ## Stand van zaken
 
 - [x] Fase 1: chatpagina, login, gratis lokaal model (Ollama), Claude als keuze, PWA
 - [x] Ollama en het model staan op de Mac van de eigenaar
-- [x] De eigenaar heeft Jarvis zelf gestart; chatten werkt
+- [x] De eigenaar heeft Ultron zelf gestart; chatten werkt
 - [x] Startscherm met ring en infoscherm met echte gegevens
 - [ ] Toegang vanaf de telefoon met Tailscale Serve (eigenaar wil dit later doen)
-- [x] Gratis lokale stem: praatknop en "Hey Jarvis" (Whisper en de stem van macOS)
+- [x] Gratis lokale stem: praatknop en "Hey Ultron" (Whisper en de stem van macOS)
 - [ ] De eigenaar heeft de stem met een echte microfoon geprobeerd
-- [ ] Later, nog NIET bouwen: planning en herinneringen, marketing kledingmerk, Whoop,
-      Saxo Bank (alleen lezen), oproepen beantwoorden (voorbeeld van de eigenaar)
+- [x] Agentsysteem en eenmalige herinneringen, hardop en met een melding
+- [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 3. Whoop, 4. Shopify (alleen lezen),
+      5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
+- [ ] Later, nog NIET bouwen: planning/agenda, herhalende herinneringen, oproepen beantwoorden (voorbeeld van de eigenaar)
 
-Doel van de eigenaar: Jarvis moet een assistent zijn die dingen dóét, geen gewone chatbot.
+Doel van de eigenaar: Ultron moet een assistent zijn die dingen dóét, geen gewone chatbot.
 Alles moet gratis en lokaal draaien. Stel geen betaalde diensten voor als er een gratis,
-lokale manier is. Claude staat daarom uit; ElevenLabs is vervallen.
+lokale manier is. Kan het echt niet gratis, leg dan eerst uit waarom. Claude staat daarom uit; ElevenLabs is vervallen.
 
 Getest met het echte model llama3.2:3b via Ollama. Claude is alleen nagebootst.
 Het kleine model vergeet snel de antwoordtaal; daarom stuurt `ai_lokaal.py` bij elke vraag een
@@ -34,16 +40,19 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | Plek | Inhoud |
 |---|---|
 | `config/instellingen.ini` | Alle instellingen, en welke modules aan staan |
-| `config/persoonlijkheid.md`, `config/merk.md` | Karakter van Jarvis en info over het merk |
+| `config/persoonlijkheid.md`, `config/merk.md` | Karakter van Ultron en info over het merk |
 | `kern/instellingen.py` | Leest config/ en .env |
 | `kern/jarvis.py` | Laadt de vaste onderdelen en de modules die aan staan |
 | `kern/paneel.py` | De afspraak voor panelen op het infoscherm |
+| `kern/agenten.py` | De afspraak voor agenten, wie een vraag krijgt, en het rechtzetten van valse beweringen |
+| `kern/tijd.py` | Haalt een moment uit gewone taal (Engels en Nederlands) |
 | `kern/ai.py` | De afspraak waaraan elke AI-module zich houdt |
 | `modules/opslag.py`, `login.py`, `gesprekken.py`, `webpagina.py` | Vaste onderdelen |
 | `modules/ai_lokaal.py`, `ai_claude.py` | AI-modules, uit te zetten onder `[modules]` |
 | `modules/infoscherm.py`, `systeem.py` | Infoscherm en computermeters, ook uit te zetten |
 | `modules/stem.py` | Luisteren en praten, ook uit te zetten. `stem_model.py` haalt het model op |
-| `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Jarvis" en voorlezen in de browser |
+| `modules/herinneringen.py`, `web/herinneringen.js` | De agent voor herinneringen, ook uit te zetten |
+| `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Ultron" en voorlezen in de browser |
 | `web/` | De webpagina, zonder bouwstap |
 | `data/` | Gegevens en back-ups. Niet in git |
 | `.env` | API-sleutels. Niet in git |
@@ -57,7 +66,9 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 4. Iets op het infoscherm tonen? Meld een functie aan in `jarvis.panelen["naam"]`, zie
    `kern/paneel.py`. De webpagina hoeft niet aangepast te worden. Heeft het paneel dezelfde titel als
    een naam bij `nog_niet_gekoppeld`, dan verdwijnt het gedimde paneel vanzelf.
-5. Schrijf `tests/test_naam.py`, zonder echt internet of echte sleutels.
+5. Moet hij iets dóén of gegevens ophalen? Meld een `Agent` aan in `jarvis.agenten["naam"]`, zie
+   `kern/agenten.py`. Iets dat moet blijven lopen: een async functie in `jarvis.achtergrond`.
+6. Schrijf `tests/test_naam.py`, zonder echt internet of echte sleutels.
 
 Een optionele module die niet kan starten, wordt overgeslagen en op de pagina gemeld.
 
@@ -66,7 +77,7 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Eerst een plan in gewone taal en akkoord, dan pas bouwen. Kies de eenvoudigste techniek.
 - Na elke wijziging alle tests draaien. Na elke werkende stap een git-commit met een
   duidelijke Nederlandse omschrijving.
-- Jarvis antwoordt in het Engels. De pagina, meldingen, uitleg en commits zijn Nederlands.
+- Ultron antwoordt in het Engels. De pagina, meldingen, uitleg en commits zijn Nederlands.
 - Het gratis model is de standaard. Nooit vanzelf overschakelen naar een betaald model.
 - Claude: de prijs van elk model staat onder `[ai_claude_prijzen]`; de maandlimiet rekent
   ermee. Het is een schatting, het echte bedrag staat in de Claude Console.
@@ -79,7 +90,14 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Het infoscherm toont alleen echte gegevens. Nooit verzonnen cijfers of nepstatussen.
 - Uiterlijk: donker, blauwe ring (start) en bol (info), naar voorbeeldfoto's van de eigenaar.
   Kleur, tekstgrootte en animaties staan onder `[uiterlijk]`. Houd animaties licht.
-- Stem: geluid wordt nooit bewaard. Wat hij hoort zonder "Hey Jarvis" wordt meteen vergeten en
+- Agenten: de code doet het werk, het rekenen en het antwoord. Het AI-model kiest hooguit welke functie
+  past, en alleen bij twijfel. Verwijderen gebeurt nooit op een gok van het model.
+- Het kleine model beweert soms dat het iets gedaan heeft. `rechtzetting()` zet dat recht. Komt er een
+  nieuwe soort taak bij, kijk dan of `BEWERING` die ook herkent.
+- Herinneringen gaan alleen af als de Mac wakker is en Ultron draait; anders meteen daarna, met uitleg.
+- Naam wijzigen: `naam` onder `[algemeen]` en `klinkt_als` onder `[stem]`; de tekst op de pagina staat in
+  `web/`. "Hey Alton" wekt hem soms ook; dat komt door de hint die "Ultron" beter laat verstaan.
+- Stem: geluid wordt nooit bewaard. Wat hij hoort zonder "Hey Ultron" wordt meteen vergeten en
   komt nooit in een logboek. Luisteren kan alleen als de pagina open is en de knop aan staat.
 - Tests gebruiken `tests/proefconfig/`, niet `config/`. Zet een nieuwe instelling in allebei.
 - De login is met opzet niet uit te zetten.
