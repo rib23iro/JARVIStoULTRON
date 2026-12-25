@@ -8,21 +8,28 @@ const Info = (() => {
     if (tekst !== undefined) el.textContent = tekst;
     return el;
   };
-  let klok = 0, ophalen = 0, zichtbaar = false;
+  let klok = 0, ophalen = 0, zichtbaar = false, getekend = "";
 
   // ---------- Panelen ----------
+  // Een wijzer in de stijl van de grote ring: draaiende randen, streepjes en een gloeiende boog.
   function meter(regel) {
-    const el = maak("div", "meter");
+    const el = maak("div", `meter ${regel.stand}`);
+    const wijzer = maak("div", "wijzer");
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 80 80");
+    svg.setAttribute("viewBox", "0 0 100 100");
     svg.setAttribute("aria-hidden", "true");
-    for (const [klasse, streep] of [["baan", "100 0"], [`stand ${regel.stand}`, `${regel.deel} 100`]]) {
+    for (const [klasse, r, streep] of [
+      ["buiten draait traag", 48, "30 8 4 8"], ["streepjes", 42.5, "0.5 2"], ["baan", 35, "100 0"],
+      ["boog", 35, `${regel.deel} 100`], ["binnen draait terug", 26, "18 15.33"],
+    ]) {
       const c = document.createElementNS(ns, "circle");
-      for (const [k, w] of Object.entries({ cx: 40, cy: 40, r: 34, pathLength: 100, class: klasse, "stroke-dasharray": streep })) c.setAttribute(k, w);
+      for (const [k, w] of Object.entries({ cx: 50, cy: 50, r, pathLength: 100, class: klasse, "stroke-dasharray": streep })) c.setAttribute(k, w);
+      if (klasse === "boog") c.setAttribute("transform", "rotate(-90 50 50)");  // begint bovenaan
       svg.append(c);
     }
-    el.append(svg, maak("strong", "", regel.waarde), maak("span", "", regel.naam));
+    wijzer.append(svg, maak("strong", "", regel.waarde));
+    el.append(wijzer, maak("span", "", regel.naam));
     return el;
   }
 
@@ -65,7 +72,10 @@ const Info = (() => {
     reminders: "What Ultron remembers for you",
   };
 
-  function toon(info) {
+  function teken(info) {
+    const nieuw = JSON.stringify([info.panelen.filter((p) => p.agent), info.nog_niet_gekoppeld]);
+    if (nieuw === getekend) return;
+    getekend = nieuw;
     const delen = { "info-links": [], "info-rechts": [], "info-onder": [] };
     const zet = (titel, el) => {
       const sleutel = titel.toLowerCase();
@@ -81,6 +91,10 @@ const Info = (() => {
     const volgorde = Object.keys(WAT);
     const rang = (el) => volgorde.indexOf(el.querySelector("h2").textContent.toLowerCase());
     for (const [id, els] of Object.entries(delen)) $(id).replaceChildren(...els.sort((a, b) => rang(a) - rang(b)));
+  }
+
+  function toon(info) {
+    teken(info);
     // Van de panelen die niet op het scherm staan, zie je hier alleen de problemen.
     const regels = info.panelen.filter((p) => !p.agent).flatMap((p) => p.regels);
     const probleem = regels.find((r) => r.stand === "fout") || regels.find((r) => r.stand === "let_op");

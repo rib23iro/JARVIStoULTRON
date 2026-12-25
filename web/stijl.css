@@ -172,11 +172,19 @@ button.regel strong { white-space: nowrap; }
 .balk { height: 5px; margin-top: 6px; border-radius: 3px; background: rgb(var(--licht) / .16); overflow: hidden; }
 .balk div { height: 100%; background: var(--accent); } .balk .let_op { background: var(--let-op); } .balk .fout { background: var(--fout); }
 .meters { display: flex; justify-content: space-around; gap: 8px; }
-.meter { position: relative; width: 76px; text-align: center; }
-.meter svg { width: 100%; display: block; fill: none; transform: rotate(-90deg); }
-.meter circle { stroke-width: 7; } .meter .baan { stroke: rgb(var(--licht) / .16); } .meter .stand { stroke: var(--accent); } .meter .let_op { stroke: var(--let-op); } .meter .goed { stroke: var(--goed); } .meter .fout { stroke: var(--fout); }
-.meter strong { position: absolute; top: 0; left: 0; right: 0; line-height: 76px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.meter span { color: var(--zacht); font-size: .88rem; }
+.meter { flex: 1; min-width: 0; max-width: 118px; text-align: center; color: var(--accent); }
+.meter.goed { color: var(--goed); } .meter.let_op { color: var(--let-op); } .meter.fout { color: var(--fout); }
+.wijzer { position: relative; }
+.meter svg { width: 100%; display: block; fill: none; overflow: visible; }
+.meter circle { stroke: currentColor; }
+.meter .draait { transform-origin: 50px 50px; }
+.meter .buiten { stroke: var(--accent); stroke-width: 1; opacity: .75; }
+.meter .streepjes { stroke: #8d8f98; stroke-width: 4; opacity: .5; }
+.meter .baan { stroke-width: 6; opacity: .14; }
+.meter .boog { stroke-width: 6; filter: drop-shadow(0 0 3px currentColor); }
+.meter .binnen { stroke: #8d8f98; stroke-width: 1.2; opacity: .7; }
+.meter strong { position: absolute; inset: 0; display: grid; place-items: center; color: var(--inkt); font: 600 1.05rem var(--letters); font-variant-numeric: tabular-nums; text-shadow: 0 0 8px currentColor; }
+.meter span { display: block; margin-top: 6px; color: var(--zacht); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; }
 #snel-melding { margin: 0; color: var(--zacht); font-size: .88rem; }
 .later { border-style: dashed; }
 .later p:last-child { margin: 0; color: var(--zacht); font-size: .88rem; }
