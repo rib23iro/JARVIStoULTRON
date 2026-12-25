@@ -2,7 +2,7 @@
 
 Alles gebeurt op deze Mac, gratis en zonder internet. Geluid wordt nooit bewaard. Wat hij
 hoort terwijl hij op "Hey Ultron" wacht, wordt meteen vergeten als het niet voor hem is.
-Na "Hey Ultron" is het gesprek open: dan is alles wat hij verstaat een vraag aan hem.
+Zo kun je gewoon met anderen praten of bellen terwijl hij aan staat.
 """
 
 import asyncio
@@ -42,21 +42,26 @@ def is_geruis(tekst: str) -> bool:
     return not re.search(r"\w", tekst) or re.sub(r"[^\w\s]", "", tekst).strip().lower() in GERUIS
 
 
-def maak_wekwoord(namen: list[str]) -> re.Pattern:
-    """De naam en woorden die er voor de spraakherkenning op lijken, met of zonder 'Hey' ervoor."""
-    return re.compile(
-        r"^\W*(?:(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+)?(?:"
-        + "|".join(re.escape(n) for n in namen) + r")\b\W*(.*)$",
-        re.I | re.S,
-    )
+class Wekwoord:
+    """"Hey" plus de naam, of een woord dat er voor de spraakherkenning op lijkt.
+    Staat het infoscherm open (kort), dan is de naam aan het begin van je zin al genoeg."""
 
+    def __init__(self, namen: list[str]):
+        naam = "(?:" + "|".join(re.escape(n) for n in namen) + r")\b\W*"
+        self._begin = re.compile(rf"^\W*(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+{naam}", re.I)
+        # Midden in een zin, als je doorpraat zonder pauze: dan telt alleen een duidelijk "hey".
+        self._midden = re.compile(rf"^.*\b(?:hey|hé)\W+{naam}", re.I | re.S)
+        self._naam = re.compile(rf"^\W*{naam}", re.I)
 
-def zoek_wekwoord(tekst: str, wekwoord: re.Pattern) -> tuple[bool, str]:
-    """'Hey Ultron, hoe laat is het?' -> (True, 'hoe laat is het?')"""
-    gewekt = False
-    while gevonden := wekwoord.match(tekst):  # "Ultron, Ultron!" is ook één keer roepen
-        gewekt, tekst = True, gevonden.group(1).strip()
-    return gewekt, tekst if gewekt else ""
+    def zoek(self, tekst: str, kort: bool = False) -> tuple[bool, str]:
+        """'Hey Ultron, hoe laat is het?' -> (True, 'hoe laat is het?')"""
+        gevonden = self._midden.match(tekst) or self._begin.match(tekst) or (kort and self._naam.match(tekst))
+        return (True, self.zonder_naam(tekst[gevonden.end():])) if gevonden else (False, "")
+
+    def zonder_naam(self, tekst: str) -> str:
+        while gevonden := self._naam.match(tekst):
+            tekst = tekst[gevonden.end():]
+        return tekst.strip()
 
 
 def schoon_gehoord(tekst: str) -> str:
@@ -74,7 +79,9 @@ def schoon_om_te_spreken(tekst: str) -> str:
 class Luisteraar:
     def __init__(self, pad: Path, taal: str, naam: str):
         self.pad, self.taal = pad, taal
-        self.hint = f"{naam}, {naam}, {naam}."  # zo herkent Whisper de naam veel beter
+        # Zo herkent Whisper de naam veel beter. Vergeleken met andere zinnen; alleen de naam herhalen
+        # maakt dat hij "Ultron" aan het begin van een zin juist weglaat.
+        self.hint = f"The assistant is called {naam}. {naam}, open the door. {naam}, stop."
         self._model = None
         self._slot = threading.Lock()  # één opname tegelijk
 
@@ -163,9 +170,10 @@ def start(jarvis) -> None:
     taal = inst.tekst("stem", "taal").lower()
     if taal not in ("auto", "en", "nl"):
         raise InstellingFout(f"'taal' onder [stem] moet auto, en of nl zijn, maar er staat '{taal}'.")
+    altijd_naam = inst.aan("stem", "altijd_naam")
     minuten = inst.getal("stem", "gesprek_minuten")
     naam = inst.tekst("algemeen", "naam")
-    wekwoord_patroon = maak_wekwoord([naam, *inst.lijst("stem", "klinkt_als")])
+    naam_oproep = Wekwoord([naam, *inst.lijst("stem", "klinkt_als")])
     luisteraar = Luisteraar(inst.datamap / "modellen" / MODEL, taal, naam)
     spreker = Spreker(inst.tekst("stem", "stem"), inst.getal("stem", "tempo"))
     jarvis.stem = (luisteraar, spreker)
@@ -181,7 +189,8 @@ def start(jarvis) -> None:
 
     @app.get("/api/stem")
     def status():
-        return {"reden": luisteraar.reden() or spreker.reden(), "gesprek_minuten": minuten}
+        return {"reden": luisteraar.reden() or spreker.reden(), "gesprek_minuten": minuten,
+                "altijd_naam": altijd_naam}
 
     @app.post("/api/stem/klaarzetten")
     async def klaarzetten():
@@ -191,7 +200,7 @@ def start(jarvis) -> None:
         return {"klaar": True}
 
     @app.post("/api/stem/luister")
-    async def luister(request: Request, wekwoord: bool = False):
+    async def luister(request: Request, wekwoord: bool = False, kort: bool = False):
         if reden := luisteraar.reden():
             raise HTTPException(503, reden)
         geluid = bytearray()
@@ -204,9 +213,9 @@ def start(jarvis) -> None:
         if spreker.hoorde_zichzelf(len(geluid) / 2 / RITME):  # een herinnering is geen vraag
             return {"tekst": "", "gewekt": False, "afscheid": ""}
         tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""
-        gewekt, opdracht = zoek_wekwoord(tekst, wekwoord_patroon)
-        if not gewekt and not wekwoord:  # het gesprek is al open: de naam hoeft er niet meer bij
-            opdracht = "" if is_geruis(tekst) else tekst
+        gewekt, opdracht = naam_oproep.zoek(tekst, kort)
+        if not gewekt and not wekwoord:  # hij verwacht al iets van je: de naam hoeft er niet bij
+            opdracht = "" if is_geruis(tekst) else naam_oproep.zonder_naam(tekst)
         # Niet voor Ultron? Dan is opdracht leeg en gaat de tekst nergens heen.
         return {"tekst": opdracht, "gewekt": gewekt, "afscheid": TOT_ZIENS if AFSCHEID.match(opdracht) else ""}
 

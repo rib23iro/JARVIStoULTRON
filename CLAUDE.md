@@ -100,9 +100,10 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Stem: geluid wordt nooit bewaard. Wat hij hoort zonder "Hey Ultron" wordt meteen vergeten en
   komt nooit in een logboek. Luisteren kan alleen als de pagina open is.
 - Wens van de eigenaar: geen praatknop en geen knop naar het infoscherm. Hij luistert vanzelf zodra de
-  pagina open is. Eén keer "Hey Ultron" opent het infoscherm en een gesprek dat open blijft; de naam is dan
-  niet meer nodig. Het sluit na "goodbye"/"that's all" of na `gesprek_minuten` stilte. In een open gesprek
-  wordt alles wat hij verstaat een vraag en dus bewaard. "Microfoon aan/uit" is er alleen voor privacy.
+  pagina open is. "Hey Ultron" opent het infoscherm. Daar moet elke vraag met "Ultron" beginnen, want de
+  eigenaar belt tegelijk met vrienden; al het andere wordt genegeerd en vergeten. Alleen na een kale
+  "Ultron" (piepje) mag de vraag er 8 seconden zonder naam achteraan. Het scherm sluit na
+  "Ultron, that's all" of na `gesprek_minuten` zonder vraag. Met `altijd_naam = uit` is de naam daar niet nodig. "Microfoon aan/uit" is er alleen voor privacy.
 - Eén tabblad tegelijk heeft de microfoon (Web Locks); het nieuwste wint.
 - De standaardbrowser van de eigenaar is Safari. Daar is dit niet automatisch te testen; getest in Edge.
 - Tests gebruiken `tests/proefconfig/`, niet `config/`. Zet een nieuwe instelling in allebei.

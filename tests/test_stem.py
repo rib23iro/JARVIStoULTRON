@@ -2,27 +2,28 @@
 
 import pytest
 
-from modules.stem import maak_wekwoord, schoon_gehoord, schoon_om_te_spreken, zoek_wekwoord
+from modules.stem import Wekwoord, schoon_gehoord, schoon_om_te_spreken
 
-WEKWOORD = maak_wekwoord(["Ultron", "Altron"])
+WEKWOORD = Wekwoord(["Ultron", "Altron"])
 
 
 @pytest.mark.parametrize("gehoord, opdracht", [
     ("Hey Ultron, what time is it?", "what time is it?"),
     ("hey, Ultron. Hoe laat is het?", "Hoe laat is het?"),
-    ("Ultron tell me a joke", "tell me a joke"),
+    ("Sounds good, see you there. Hey Ultron, what time is it?", "what time is it?"),
+    ("Okay Ultron, tell me a joke", "tell me a joke"),
     ("Hey Ultron.", ""),
     ("Hey Altron, wat nu?", "wat nu?"),
 ])
 def test_wekwoord(gehoord, opdracht):
-    assert zoek_wekwoord(gehoord, WEKWOORD) == (True, opdracht)
+    assert WEKWOORD.zoek(gehoord) == (True, opdracht)
 
 
 @pytest.mark.parametrize("gehoord", [
-    "The service was great", "Hey Alton, how are you?", "Hey, all done?", "I was talking about Ultron yesterday", "", "Ultronisch",
+    "The service was great", "Hey Alton, how are you?", "Hey, all done?", "I was talking about Ultron yesterday", "Ultron is my assistant", "It is okay, Ultron works fine", "", "Ultronisch",
 ])
 def test_niet_voor_ultron(gehoord):
-    assert zoek_wekwoord(gehoord, WEKWOORD) == (False, "")
+    assert WEKWOORD.zoek(gehoord) == (False, "")
 
 
 def test_schoonmaken():
@@ -55,10 +56,10 @@ def luister(client, gehoord, wekwoord=False):
 
 def test_wekken(client):
     assert luister(client, "Hey Ultron, tea please", True) == {"tekst": "tea please", "gewekt": True, "afscheid": ""}
-    assert luister(client, "Ultron, Ultron!", True) == {"tekst": "", "gewekt": True, "afscheid": ""}
+    assert luister(client, "Hey Ultron, Ultron!", True) == {"tekst": "", "gewekt": True, "afscheid": ""}
 
 
-def test_open_gesprek_heeft_geen_naam_nodig(client):
+def test_zonder_naam_als_hij_iets_verwacht(client):
     assert luister(client, "And tomorrow?") == {"tekst": "And tomorrow?", "gewekt": False, "afscheid": ""}
     assert luister(client, "Hey Ultron, tea please")["tekst"] == "tea please"  # mag wel
     for geruis in ("", "...", "Thanks for watching!", "you"):
@@ -114,3 +115,26 @@ def test_luistert_niet_naar_zijn_eigen_herinnering(client):
     client.spreker.hoorde_zichzelf = lambda seconden: True
     r = client.post("/api/stem/luister?wekwoord=1", content=b"\0\0" * 100)
     assert r.json() == {"tekst": "", "gewekt": False, "afscheid": ""}
+
+
+def test_gesprek_met_vrienden_wordt_genegeerd(client):
+    assert client.get("/api/stem").json()["altijd_naam"] is True
+    for zin in ("Remind me at five to call Sam", "That's all", "Did you see the match?"):
+        assert luister(client, zin, True) == {"tekst": "", "gewekt": False, "afscheid": ""}
+    assert luister(client, "Hey Ultron, that's all", True)["afscheid"]
+
+
+@pytest.mark.parametrize("gehoord, verwacht", [
+    ("Ultron, what time is it?", (True, "what time is it?")), ("Altron what time is it?", (True, "what time is it?")),
+    ("Hey Ultron, tea", (True, "tea")), ("Ultron.", (True, "")),
+    ("I think Ultron is funny", (False, "")), ("What time is it?", (False, "")), ("Ultra cheap tickets", (False, "")),
+])
+def test_op_het_infoscherm_is_de_naam_genoeg(gehoord, verwacht):
+    assert WEKWOORD.zoek(gehoord, kort=True) == verwacht
+
+
+def test_infoscherm_openen_vraagt_om_hey(client):
+    client.luisteraar.versta = NepLuisteraar("Ultron, tea please")
+    adres = "/api/stem/luister?wekwoord=1"
+    assert client.post(adres, content=b"\0\0" * 100).json()["gewekt"] is False
+    assert client.post(adres + "&kort=1", content=b"\0\0" * 100).json()["tekst"] == "tea please"

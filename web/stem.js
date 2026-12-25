@@ -1,7 +1,7 @@
 "use strict";
 // Praten met Ultron. Geluid gaat alleen naar je eigen Ultron-server en wordt nergens bewaard.
-// Hij luistert vanzelf. Na één keer "Hey Ultron" blijft het gesprek open tot je afscheid neemt
-// of een tijd niets zegt.
+// Hij luistert vanzelf. "Hey Ultron" opent het infoscherm; daar begint elke vraag met "Ultron". Het sluit
+// als je afscheid neemt of hem een tijd niets vraagt. Met altijd_naam = uit is de naam daar niet nodig.
 
 const Stem = (() => {
   const PER_SECONDE = 16000 / 512;               // blokjes geluid per seconde
@@ -12,12 +12,14 @@ const Stem = (() => {
   let probleem = "";        // waarom hij niet luistert
   let laatst = 0;           // wanneer je voor het laatst iets zei
   let minuten = 10;         // zo lang stilte sluit het gesprek; 0 = nooit
+  let altijdNaam = true;
+  let vrijTot = 0;          // na alleen zijn naam mag je vraag er even zonder naam achteraan
   let sessie = 0;           // verandert bij aan en uit
   let ronde = 0;            // verandert ook bij onderbreken; oud werk wordt dan genegeerd
   let laatLos = null, overgenomen = false;
 
   // ---------- Wanneer praat iemand? ----------
-  let ruis = 0.003, aanloop, opname, stil, luid;
+  let ruis = 0.003, aanloop, opname, stil, luid, zonderNaam = false;
   function begin() { aanloop = []; opname = null; stil = 0; luid = 0; }
 
   function hoor(blok) {
@@ -26,17 +28,19 @@ const Stem = (() => {
     for (const m of blok) som += m * m;
     const sterkte = Math.sqrt(som / blok.length);
     const grens = Math.max(0.008, ruis * 3);
-    if (modus === "gesprek") document.documentElement.style.setProperty("--geluid", Math.min(1, sterkte * 9).toFixed(2));
+    if (magVrij()) document.documentElement.style.setProperty("--geluid", Math.min(1, sterkte * 9).toFixed(2));
     if (!opname) {
       aanloop.push(blok);
       if (aanloop.length > blokken(0.5)) aanloop.shift();
       luid = sterkte > grens ? luid + 1 : 0;
       if (luid < 4) {
         if (!luid) ruis = ruis * 0.95 + sterkte * 0.05;
+        if (vrijTot && Date.now() > vrijTot) { vrijTot = 0; toonStand(); }
         if (modus === "gesprek" && minuten && Date.now() - laatst > minuten * 60000) sluit();
         return;
       }
       opname = aanloop;
+      zonderNaam = magVrij();
       stil = 0;
       return;
     }
@@ -46,6 +50,8 @@ const Stem = (() => {
     if (tevol) ruis = Math.max(ruis, sterkte / 2);  // blijvend lawaai: grens omhoog
     if (stil > blokken(0.9) || tevol) klaar();
   }
+
+  const magVrij = () => modus === "gesprek" && (!altijdNaam || Date.now() < vrijTot);
 
   function klaar() {
     const stukken = opname;
@@ -60,10 +66,10 @@ const Stem = (() => {
 
   async function verwerk(geluid) {
     const mijn = ronde;
-    const wacht = modus === "wacht";
+    const wacht = modus === "wacht", metNaam = !zonderNaam;
     doof = true;
     try {
-      const r = await fetch(`/api/stem/luister${wacht ? "?wekwoord=1" : ""}`, {
+      const r = await fetch(`/api/stem/luister${metNaam ? `?wekwoord=1${wacht ? "" : "&kort=1"}` : ""}`, {
         method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: geluid,
       });
       const uitkomst = await r.json();
@@ -71,17 +77,15 @@ const Stem = (() => {
       if (r.status === 401) return toonLogin();
       if (!r.ok) throw new Error(uitkomst.detail || uitkomst.fout || "Het luisteren lukte niet.");
       probleem = "";
-      if (uitkomst.gewekt || uitkomst.tekst) laatst = Date.now();
+      if (uitkomst.gewekt || uitkomst.tekst) { laatst = Date.now(); vrijTot = 0; }
       if (uitkomst.afscheid) {
         if (!wacht) { toonGesprek(uitkomst.tekst, uitkomst.afscheid); await zeg(uitkomst.afscheid); }
         if (mijn !== ronde) return;
         sluit();
       } else {
         if (wacht && uitkomst.gewekt) open();
-        if (uitkomst.gewekt && !uitkomst.tekst) piep();
-        if (uitkomst.tekst) await beantwoord(uitkomst.tekst);
-        if (mijn !== ronde) return;
-        laatst = Date.now();
+        if (uitkomst.gewekt && !uitkomst.tekst) { piep(); vrijTot = Date.now() + 8000; }
+        if (uitkomst.tekst) { await beantwoord(uitkomst.tekst); if (mijn !== ronde) return; laatst = Date.now(); }
       }
     } catch (fout) {
       if (mijn !== ronde) return;
@@ -102,6 +106,7 @@ const Stem = (() => {
 
   function sluit() {
     modus = "wacht";
+    vrijTot = 0;
     location.hash = "";
     toonStand();
   }
@@ -226,8 +231,8 @@ const Stem = (() => {
       knop.setAttribute("aria-pressed", modus !== "uit");
       knop.textContent = modus === "uit" ? "Microfoon uit" : "Microfoon aan";
     });
-    const ring = bezig ? "denkt" : modus === "gesprek" ? "luistert" : "rust";
-    stand(probleem || { uit: "", wacht: "Zeg \"Hey Ultron\"", gesprek: "Ik luister…" }[modus], ring);
+    const ring = bezig ? "denkt" : magVrij() ? "luistert" : "rust";
+    stand(probleem || (modus === "uit" ? "" : magVrij() ? "Ik luister…" : modus === "gesprek" ? "Begin je vraag met \"Ultron\"" : "Zeg \"Hey Ultron\""), ring);
   }
 
   function uit(reden = "") {
@@ -235,6 +240,7 @@ const Stem = (() => {
     ronde++;
     modus = "uit";
     probleem = reden;
+    vrijTot = 0;
     doof = praat = overgenomen = false;
     if (speelt) speelt.stop();
     stroom?.getTracks().forEach((t) => t.stop());
@@ -300,6 +306,7 @@ const Stem = (() => {
       const server = await api("/api/stem");
       if (server.reden) throw new Error(server.reden);
       minuten = server.gesprek_minuten;
+      altijdNaam = server.altijd_naam;
       await api("/api/stem/klaarzetten", { methode: "POST" });
       if (mijn !== sessie) return;
       bron = ctx.createMediaStreamSource(stroom);
@@ -331,6 +338,6 @@ const Stem = (() => {
     stuk,
     uit,
     start: () => { if (modus === "uit" && !uitgezet()) aan(); },
-    ring: () => (praat ? "spreekt" : modus !== "gesprek" ? "rust" : doof ? "denkt" : "luistert"),
+    ring: () => (praat ? "spreekt" : modus === "gesprek" && doof ? "denkt" : magVrij() ? "luistert" : "rust"),
   };
 })();
