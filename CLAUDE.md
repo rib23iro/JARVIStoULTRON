@@ -94,7 +94,8 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Voor Tailscale moet de volledige naam van de Mac bij `toegestane_namen` staan.
 - Het infoscherm toont alleen echte gegevens. Nooit verzonnen cijfers of nepstatussen.
 - Uiterlijk (wens van de eigenaar, 2026-12-25): donker rood en grijs, veel ringen en veel beweging; de ring zoomt uit naar het infoscherm,
-  waarna alles tegelijk verschijnt. De bol is vervangen door dezelfde ring.
+  waarna alles tegelijk verschijnt. In het hart van de ring draait de wereldbol achter de letters
+  (`canvas.wereld` in `app.js`); de tegels zijn doorzichtig met hoekjes.
   ULTRON als eigen getekende letters (`.merk`, geen lettertypebestand). Met de stem toont het startscherm
   alleen de ring: geen tekstbalk, knoppen of tekst, behalve bij een probleem. Een klik op de ring opent het
   infoscherm; knoppen voor typen en eerdere gesprekken staan daar linksboven.

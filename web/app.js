@@ -39,6 +39,75 @@ function zetRing(stand) {
     el.getAnimations().forEach((beweging) => { beweging.playbackRate = tempo; }));
 }
 
+// ---------- De wereldbol in het hart van de ring ----------
+(() => {
+  const punt = (lengte, breedte) =>
+    [Math.cos(breedte) * Math.cos(lengte), Math.sin(breedte), Math.cos(breedte) * Math.sin(lengte)];
+  const lijnen = [];
+  for (let i = 0; i < 12; i++) {
+    lijnen.push(Array.from({ length: 25 }, (_, j) => punt((i / 12) * Math.PI * 2, (j / 24 - 0.5) * Math.PI)));
+  }
+  for (let i = 1; i < 8; i++) {
+    lijnen.push(Array.from({ length: 37 }, (_, j) => punt((j / 36) * Math.PI * 2, (i / 8 - 0.5) * Math.PI)));
+  }
+
+  function teken(doek, tijd, licht) {
+    const maat = doek.clientWidth;
+    if (!maat) return;  // dit scherm staat niet in beeld
+    const schaal = Math.min(devicePixelRatio || 1, 2);
+    if (doek.width !== Math.round(maat * schaal)) doek.width = doek.height = Math.round(maat * schaal);
+    const c = doek.getContext("2d"), r = maat * 0.38, kantel = 0.35, draai = tijd / 9000;
+    const kleur = (a) => `rgb(${licht} / ${a})`;
+    c.setTransform(schaal, 0, 0, schaal, maat / 2 * schaal, maat / 2 * schaal);
+    c.clearRect(-maat / 2, -maat / 2, maat, maat);
+    const plaats = ([x, y, z]) => {
+      const x1 = x * Math.cos(draai) + z * Math.sin(draai), z1 = z * Math.cos(draai) - x * Math.sin(draai);
+      return [x1 * r, (y * Math.cos(kantel) - z1 * Math.sin(kantel)) * r, y * Math.sin(kantel) + z1 * Math.cos(kantel)];
+    };
+    c.lineWidth = 1;
+    for (const voor of [false, true]) {  // eerst de achterkant, vager
+      c.beginPath();
+      for (const lijn of lijnen) {
+        let vorig = plaats(lijn[0]);
+        for (let i = 1; i < lijn.length; i++) {
+          const p = plaats(lijn[i]);
+          if ((p[2] + vorig[2] > 0) === voor) { c.moveTo(vorig[0], vorig[1]); c.lineTo(p[0], p[1]); }
+          vorig = p;
+        }
+      }
+      c.strokeStyle = kleur(voor ? 0.55 : 0.18);
+      c.stroke();
+    }
+    for (const [i, [breed, hoog, scheef, tempo]] of [[1.24, 0.34, -0.42, 5200], [1.2, 0.42, 0.5, -7400]].entries()) {
+      c.save();
+      c.rotate(scheef);
+      c.beginPath();
+      c.ellipse(0, 0, r * breed, r * hoog, 0, 0, Math.PI * 2);
+      c.strokeStyle = kleur(0.3);
+      c.stroke();
+      const a = tijd / tempo + i * 2;
+      c.beginPath();
+      c.arc(Math.cos(a) * r * breed, Math.sin(a) * r * hoog, Math.max(1.5, maat / 110), 0, Math.PI * 2);
+      c.fillStyle = "#fff";
+      c.fill();
+      c.restore();
+    }
+  }
+
+  const tempo = { rust: 1, luistert: 1.6, denkt: 6, spreekt: 3 };  // de bol leeft mee met het gesprek
+  let loop = 0, vorige = 0;
+  const stap = (t) => {
+    requestAnimationFrame(stap);
+    if (t - vorige < 48) return;  // ongeveer 20 beelden per seconde spaart je Mac
+    const stijl = getComputedStyle(document.documentElement);
+    const stil = stijl.getPropertyValue("--beweging").trim() === "0" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!stil) loop += Math.min(t - vorige, 100) * (tempo[document.body.dataset.ring] || 1);
+    vorige = t;
+    for (const doek of document.querySelectorAll("canvas.wereld")) teken(doek, loop, stijl.getPropertyValue("--licht").trim());
+  };
+  requestAnimationFrame(stap);
+})();
+
 // ---------- Schermen ----------
 function toonLogin() {
   beurt++;
