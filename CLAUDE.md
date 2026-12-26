@@ -28,6 +28,10 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] Gewone taal: hij begrijpt zinnen in eigen woorden, bedient het scherm en vraagt door bij twijfel
 - [ ] De eigenaar heeft gewone taal met zijn eigen stem geprobeerd (tot nu toe getypt en met nagespeelde spraak)
 - [ ] De eigenaar heeft onderbreken met echte luidsprekers en microfoon geprobeerd
+- [ ] Shopify, plan akkoord (2026-12-26), nog niets gebouwd. Alleen lezen (read_orders, read_products, read_inventory), geen klantgegevens.
+      Eigen app in het Dev Dashboard met client credentials; `SHOPIFY_SHOP`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` in `.env` (eigenaar vult in).
+      Eerst testen of orders leesbaar zijn (op Basic onzeker), dan pas bouwen. Shopify geeft hooguit 60 dagen terug, daarom
+      dagtotalen op de Mac bewaren. De eigenaar wil dat het lokale model de verkoopcijfers mag zien; rekenen doet de code.
 - [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 4. Shopify (alleen lezen),
       5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
 - [ ] Later, nog NIET bouwen: planning/agenda, herhalende herinneringen, oproepen beantwoorden (voorbeeld van de eigenaar)
