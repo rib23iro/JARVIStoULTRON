@@ -4,6 +4,9 @@ import json
 
 import pytest
 
+from kern.agenten import MetBeeld
+from kern.scherm import Scherm
+
 
 @pytest.fixture
 def praat(maak_client):
@@ -149,3 +152,17 @@ def test_misverstand_van_het_model_doet_niets(praat, zin, functie):
 def test_iets_terugzetten_is_geen_nieuw_beeld(twee):
     assert twee("put the rocket back on", "info", begrepen="new_visual")["titel"] == RAKET
     assert len(twee.client.jarvis.scherm.beelden) == 2
+
+
+def test_terugzetten_voegt_niets_toe(praat):
+    praat("Show me a rocket launching into space")
+    praat("close it", "beeld")
+    uit = praat("put the rocket back on", "info", begrepen="new_visual")
+    assert uit["titel"] == RAKET and len(uit["beeld"]["objecten"]) == 1
+
+
+def test_vervolgvraag_is_hetzelfde_scherm():
+    s = Scherm()
+    for tekst, over in (("a", "Rome"), ("b", "Volcano"), ("c", "Volcano")):
+        s.onthoud(MetBeeld(tekst, {"titel": over, "scene": "wiki", "stappen": []}, onderwerp=over))
+    assert [b.antwoord for b in s.beelden] == ["a", "c"]

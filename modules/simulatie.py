@@ -426,7 +426,8 @@ class Simulatie:
         vraag = " ".join(berichten[-1]["content"].split()).strip(" .?!")
         # Ook na "shorter" kun je het beeld nog aanpassen.
         vorigen = [b["content"] for b in berichten[:-1] if b["role"] == "assistant"][-2:]
-        if self._vorige and (self._vorige[0] in vorigen or self.te_zien()):
+        terug = re.search(r"\b(?:back|again)\b", vraag, re.I)   # 'put the rocket back on' is geen extra raket
+        if not terug and self._vorige and (self._vorige[0] in vorigen or self.te_zien()):
             if antwoord := await self._pas_aan(re.sub(_BELEEFD, "", vraag, flags=re.I).lower()):
                 return antwoord
         gevonden = MAAK.match(vraag)

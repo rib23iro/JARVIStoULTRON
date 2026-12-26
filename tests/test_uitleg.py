@@ -276,3 +276,11 @@ def test_vertel_meer():
     vraag(u, "tell me more about it")
     assert "Paragraph 4" in ai.gelezen and "Paragraph 1" not in ai.gelezen
     assert "about all I have" in vraag(u, "tell me more")
+
+
+def test_zoeken_mislukt_maar_het_artikel_is_er():
+    class ZonderZoeken(NepRome):
+        def _antwoord(self, verzoek):
+            return httpx2.Response(403) if "gsrsearch" in verzoek.url.params else super()._antwoord(verzoek)
+    antwoord = vraag(Uitleg(transport=ZonderZoeken().transport, ai=lambda: NepAI("It ruled for centuries.")), "How did the Roman Empire have many emperors?")
+    assert antwoord == "It ruled for centuries."

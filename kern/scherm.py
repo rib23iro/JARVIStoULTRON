@@ -43,7 +43,9 @@ class Scherm:
         else:
             nieuw = Beeld(antwoord.beeld["titel"], antwoord.onderwerp or antwoord.beeld["titel"], str(antwoord),
                           antwoord.beeld, antwoord.herstel)
-            if antwoord.vervangt and self.beelden:  # 'make it blue' is hetzelfde beeld, geen nieuw scherm
+            # Een vervolgvraag over hetzelfde artikel, of 'make it blue', is hetzelfde scherm en geen nieuw.
+            zelfde = self.beelden and nieuw.beeld["scene"] == "wiki" == self.huidig.beeld["scene"] and nieuw.onderwerp == self.huidig.onderwerp
+            if self.beelden and (antwoord.vervangt or zelfde):
                 self.beelden[self.plek] = nieuw
             else:
                 self.beelden = [*self.beelden, nieuw][-BEWAAR:]

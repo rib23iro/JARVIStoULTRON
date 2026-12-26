@@ -365,8 +365,11 @@ class Uitleg:
             return None
         kern = " ".join(w for w in gezocht.split() if stammen(w)) or gezocht
         gevonden = {pagina["title"]: pagina}
-        for p in sorted((await self._vraag(http, generator="search", gsrsearch=kern, gsrlimit="3")).get("pages", []),
-                        key=lambda p: p.get("index", 0)):
+        try:
+            extra = (await self._vraag(http, generator="search", gsrsearch=kern, gsrlimit="3")).get("pages", [])
+        except httpx2.HTTPError:
+            extra = []    # het artikel zelf is er al; daar staat het antwoord meestal ook in
+        for p in sorted(extra, key=lambda p: p.get("index", 0)):
             if _past(gezocht, p["title"]):
                 gevonden.setdefault(p["title"], p)
         stukken = []

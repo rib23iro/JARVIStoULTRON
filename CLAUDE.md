@@ -25,6 +25,8 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [ ] De eigenaar heeft het uitlegscherm met de stem geprobeerd (loopt de stap gelijk met wat hij zegt?)
 - [x] Mac-app met eigen venster en icoon (`~/Applications/Ultron.app`)
 - [x] Onderbreken met de stem ("Ultron, stop", "Ultron, shorter", "Ultron, <nieuwe vraag>"); getest met nagespeeld geluid
+- [x] Gewone taal: hij begrijpt zinnen in eigen woorden, bedient het scherm en vraagt door bij twijfel
+- [ ] De eigenaar heeft gewone taal met zijn eigen stem geprobeerd (tot nu toe getypt en met nagespeelde spraak)
 - [ ] De eigenaar heeft onderbreken met echte luidsprekers en microfoon geprobeerd
 - [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 4. Shopify (alleen lezen),
       5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
@@ -55,6 +57,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `kern/jarvis.py` | Laadt de vaste onderdelen en de modules die aan staan |
 | `kern/paneel.py` | De afspraak voor panelen op het infoscherm |
 | `kern/agenten.py` | De afspraak voor agenten, wie een vraag krijgt, en het rechtzetten van valse beweringen |
+| `kern/scherm.py` | Onthoudt wat er op het scherm staat en stond, alleen in het geheugen |
 | `kern/tijd.py` | Haalt een moment uit gewone taal (Engels en Nederlands) |
 | `kern/ai.py` | De afspraak waaraan elke AI-module zich houdt |
 | `modules/opslag.py`, `login.py`, `gesprekken.py`, `webpagina.py` | Vaste onderdelen |
@@ -65,6 +68,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/whoop.py` | De agent voor Whoop: herstel, slaap, inspanning. Alleen lezen, ook uit te zetten |
 | `modules/uitleg.py`, `web/uitleg.js` | Uitleg met beeld op een eigen scherm, ook uit te zetten |
 | `modules/simulatie.py`, `web/simulatie.js` | Een bewegend beeld van wat je beschrijft, ook uit te zetten |
+| `modules/scherm.py` | Het scherm bedienen door te praten: terug, dicht, opnieuw tonen, stappen. Ook uit te zetten |
 | `modules/korter.py` | "Ultron, shorter": het laatste antwoord in één of twee zinnen, ook uit te zetten |
 | `web/stem.js`, `web/microfoon.js` | Microfoon, "Hey Ultron" en voorlezen in de browser |
 | `web/` | De webpagina, zonder bouwstap |
@@ -113,7 +117,7 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   infoscherm; knoppen voor typen en eerdere gesprekken staan daar linksboven.
   Kleur, tekstgrootte en animaties staan onder `[uiterlijk]`. Houd animaties licht.
 - Agenten: de code doet het werk, het rekenen en het antwoord. Het AI-model kiest hooguit welke functie
-  past, en alleen bij twijfel. Verwijderen gebeurt nooit op een gok van het model.
+  past, zie "Gewone taal". Verwijderen gebeurt nooit op een gok van het model.
 - Het kleine model beweert soms dat het iets gedaan heeft. `rechtzetting()` zet dat recht. Komt er een
   nieuwe soort taak bij, kijk dan of `BEWERING` die ook herkent.
 - Herinneringen gaan alleen af als de Mac wakker is en Ultron draait; anders meteen daarna, met uitleg.
@@ -175,6 +179,19 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   beweging: in `DOET` en in `bereken()`. Elke plek is een functie van de tijd; bewaar niets tussen twee beelden.
 - Aanpassen ("bigger", "blue", "add a moon", "slower") werkt alleen op de laatste scène, die alleen in het geheugen staat.
 - Na "shorter" blijft het beeld staan (`HoudBeeld`); een andere vraag zonder beeld sluit het.
+
+## Gewone taal
+
+- Wens van de eigenaar: praten zoals met een mens, geen vaste opdrachten. Vaste zinnen (`direct()`) gaan meteen; elke
+  andere zin leest het lokale model (`begrijp()` in `ai_lokaal.py`, ongeveer een halve seconde), samen met wat er op het scherm staat.
+- Een nieuwe taak: een `Functie` met een Engelse omschrijving. `kan_nu` verbergt hem als hij nu niet kan, `met_over` vraagt
+  ook het onderwerp op (duurt langer), `anders` is de functie die het daarna mag proberen.
+- Het model vergist zich in ongeveer 1 op de 10 nieuwe zinnen. Elke functie controleert daarom zelf of de zin erbij past en geeft
+  anders None (dan is het gewoon een gesprek). Iets vastleggen of verwijderen op een gok: eerst vragen ("Shall I ...?").
+- "Terug" en "opnieuw tonen" werken met de laatste 8 beelden, ook in een nieuw gesprek. Na afsluiten van Ultron is dat weg.
+- "Why do they erupt?" en "tell me more" gaan over het beeld dat open staat of net langskwam (`VERVOLG` en `MEER` in `uitleg.py`).
+- Verander je omschrijvingen of het model, meet dan opnieuw met echte zinnen: `.venv/bin/python tests/meet_gewone_taal.py` (Ollama moet aan staan,
+  ongeveer 3 minuten). Voeg zinnen toe die misgingen.
 
 ## De Mac-app
 
