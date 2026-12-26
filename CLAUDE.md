@@ -18,7 +18,7 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [ ] De eigenaar heeft de stem met een echte microfoon geprobeerd
 - [x] Agentsysteem en eenmalige herinneringen, hardop en met een melding
 - [x] Whoop-agent (alleen lezen), getest met een nagebootste WHOOP
-- [ ] De eigenaar heeft Whoop echt gekoppeld (sleutels in `.env`, dan "Connect Whoop" op het infoscherm)
+- [x] De eigenaar heeft Whoop echt gekoppeld (2026-12-26); of de verbinding zichzelf na een uur vernieuwt is nog niet gezien
 - [x] Uitleg met beeld: eigen scherm met twee animaties (aarde en zon, beurs) en Wikipedia voor de rest
 - [x] Beeld van elke beschrijving ("Ultron, show me a rocket launching into space"), daarna aan te passen
 - [ ] De eigenaar heeft dat met zijn eigen stem en eigen ideeën geprobeerd
