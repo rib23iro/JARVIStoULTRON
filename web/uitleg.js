@@ -25,7 +25,7 @@ const Uitleg = (() => {
   }
 
   function toon(nieuw) {
-    if (nieuw.scene === "simulatie" && beeld?.titel !== nieuw.titel) tijd = -1500;  // een nieuwe scène begint bij het begin
+    if (nieuw.opnieuw || (nieuw.scene === "simulatie" && beeld?.titel !== nieuw.titel)) tijd = -1500;  // een nieuwe scène begint bij het begin
     beeld = nieuw;
     pauze = false;
     gesproken = 0;
@@ -312,5 +312,11 @@ const Uitleg = (() => {
   vak("uitleg-pauze").onclick = () => zetPauze(!pauze);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && beeld) vak("uitleg-dicht").click(); });
 
-  return { toon, kort, dicht, zegt };
+  return {
+    toon, kort, dicht, zegt,
+    open: () => Boolean(beeld),
+    stap: () => nu,
+    naar: (n) => { zetPauze(false); kies(n); gesproken = performance.now(); },
+    pauze: zetPauze,
+  };
 })();

@@ -47,6 +47,11 @@ def maak_client(basismap):
         client.__enter__()
         open_clients.append(client)
         client.jarvis = jarvis
+
+        async def niets(vraag, keuzes, situatie="", met_over=()):
+            return None
+        if lokaal := jarvis.ai.get("ai_lokaal"):
+            lokaal.begrijp = niets  # nooit het echte model; een test kan dit zelf invullen
         if ingelogd:
             assert client.post("/api/login", json={"wachtwoord": WACHTWOORD}).status_code == 200
         return client

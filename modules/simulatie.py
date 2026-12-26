@@ -11,7 +11,7 @@ import json
 import re
 import unicodedata
 
-from kern.agenten import Agent, MetBeeld, meld_tussendoor
+from kern.agenten import Agent, Functie, HoudBeeld, MetBeeld, meld_tussendoor
 from modules.uitleg import BEURS, EIGEN_ONDERWERPEN
 
 _BELEEFD = r"^\W*(?:(?:hey|so|ok|okay|and|now|please|can you|could you|would you|will you|i want you to|ultron)\W+)*"
@@ -381,16 +381,52 @@ ERBIJ = re.compile(r"^(?:(?:and )?(?:also )?(?:add|put|give me|include)|now with
 VERANDER = re.compile(r"^(?:make|let|turn|paint|change|have) (?P<wat>.+)$")
 
 
+# Gewone taal ("could the rocket be a bit larger") omzetten naar een opdracht die _pas_aan() kent.
+TE = ((r"\btoo (?:big|large|huge|tall)\b", "smaller"), (r"\btoo (?:small|tiny|little)\b", "bigger"),
+      (r"\btoo (?:fast|quick(?:ly)?)\b", "slower"), (r"\btoo slow(?:ly)?\b", "faster"))
+MAAT = ((r"\b(?:bigger|larger|taller|huge|giant|enormous|gigantic|massive|enlarge|grow)\b", "bigger"), (r"\b(?:smaller|tinier|tiny|shrink)\b", "smaller"))
+TEMPO = ((r"\b(?:faster|quicker|speed (?:it |that |things |everything )?up|more speed)\b", "faster"), (r"\b(?:slower|more slowly|slow(?:ed)? (?:it |that |things |everything )?down)\b", "slower"))
+WEG_VRIJ = re.compile(r"\b(?:remove|delete|get rid of|without|lose|take (?:away|out)|take .+ (?:away|out)|(?:do not|don't|no longer) (?:want|need|like)|no more)\b")
+HIERVAN = re.compile(r"\b(?:it|its|this|that|them|picture|image|visual|animation|simulation|scene|drawing|background|colou?rs?)\b", re.I)
+ERBIJ_VRIJ = re.compile(r"\b(?:add|throw in|also|another|extra|include|put|as well|there (?:be|was|were|should|could)|with|missing|needs|too)\b")
+NIEUW_DING = re.compile(r"\b(?:a|an|another|some|one|two|three|four|five|more|extra)\s+(?!(?:bit|little|lot)\b)[a-z].*")
+
+
+def in_opdracht(vraag: str, dingen: list[dict]) -> str | None:
+    """'hmm, the rocket is too small' -> 'make the rocket bigger'. None als de code het niet zeker weet."""
+    t = vraag.lower().replace("\u2019", "'").strip(" .?!")
+    woorden = {enkelvoud(w) for w in re.findall(r"[a-z]+", t)}
+    ding = next((d["naam"] for d in dingen if set(d["naam"].split()) & woorden), None)
+    for lijst in (TE, MAAT, TEMPO):
+        for patroon, hoe in lijst:
+            if re.search(patroon, t):
+                return f"make the {ding} {hoe}" if ding else hoe if hoe in ("faster", "slower") else f"make it {hoe}"
+    if WEG_VRIJ.search(t):
+        return f"remove the {ding}" if ding else None
+    if ERBIJ_VRIJ.search(t) and (m := NIEUW_DING.search(t)):
+        wat = re.sub(r"(?:\W+(?:too|as well|please|also|there|in there|in it|to it|to that|to this|to the (?:picture|scene|visual)))+$", "", m[0])
+        wat = re.sub(r"^a (?:few|couple of|bunch of)\b", "three", wat)
+        nieuw, _ = ontleed(re.sub(r"^(?:another|some|more|extra)\b", "a", wat))
+        if nieuw or not ding:
+            return f"add {re.sub(r'^(?:another|some|more|extra)', 'a', wat)}"
+    if kleur := next((w for w in re.findall(r"[a-z]+", t) if w in KLEUREN), None):
+        return f"make {'the ' + ding if ding else 'it'} {kleur}"
+    if ding and (m := re.search(rf"\b{ding}s?\b (?P<rest>.+)$", t)):
+        return f"let the {ding} {re.sub(r'^(?:to|should|could|must|can|be) ', '', m['rest'])}"
+    return None
+
+
 class Simulatie:
-    def __init__(self, ai=lambda: None):
+    def __init__(self, ai=lambda: None, scherm=None):
         self._ai = ai
+        self._scherm = scherm
         self._vorige = None   # alleen in het geheugen: (antwoord, tekst, dingen, tempo)
 
     async def direct(self, berichten):
         vraag = " ".join(berichten[-1]["content"].split()).strip(" .?!")
         # Ook na "shorter" kun je het beeld nog aanpassen.
         vorigen = [b["content"] for b in berichten[:-1] if b["role"] == "assistant"][-2:]
-        if self._vorige and self._vorige[0] in vorigen:
+        if self._vorige and (self._vorige[0] in vorigen or self.te_zien()):
             if antwoord := await self._pas_aan(re.sub(_BELEEFD, "", vraag, flags=re.I).lower()):
                 return antwoord
         gevonden = MAAK.match(vraag)
@@ -410,6 +446,42 @@ class Simulatie:
                     "simulate two planets orbiting a star.")
         return self._toon(rest, dingen, 1.0, f"Here is {self._netjes(rest)}.")
 
+    def te_zien(self) -> bool:
+        return bool(self._vorige and self._scherm and self._scherm.open and self._scherm.huidig.beeld["scene"] == "simulatie")
+
+    async def nieuw(self, verzoek):
+        """Het AI-model denkt dat je iets wilt zien. De beschrijving komt uit je eigen zin."""
+        vraag = " ".join(verzoek.vraag.split()).strip(" .?!")
+        # 'put the rocket back on' is geen nieuwe raket
+        if re.search(r"\b(?:back|again|earlier)\b", vraag, re.I) and self._scherm and self._scherm.beelden:
+            return self._scherm.zoek_terug(vraag)
+        gevonden = re.search(r"\b(?:see|show|draw|picture|imagine|simulate|animate|visual(?:ize)?(?: of)?|animation of|look at)(?: me| us)?\s+(?P<rest>(?:what |how )?.+)$", vraag, re.I)
+        rest = gevonden["rest"] if gevonden else verzoek.over
+        rest = re.sub(r"^(?:what (?:it looks like when |it would look like if )?|how |it if |when |if )", "", rest, flags=re.I)
+        rest = re.sub(r"(?:\W+(?:looks like|please|for me|would look like))+$", "", rest, flags=re.I)
+        if not rest or EIGEN.search(rest):
+            rest = verzoek.over
+        if not rest or EIGEN.search(rest):
+            return None
+        dingen, onbekend = ontleed(rest)
+        if not dingen:
+            return None        # daar weet Wikipedia misschien meer van
+        if onbekend:
+            dingen = await self._met_model(rest, onbekend) or dingen
+        return self._toon(rest, dingen, 1.0, f"Here is {self._netjes(rest)}.")
+
+    async def wijzig(self, verzoek):
+        """Iets aan het beeld veranderen, in je eigen woorden."""
+        if opdracht := in_opdracht(verzoek.vraag, self._vorige[2]):
+            if antwoord := await self._pas_aan(opdracht):
+                return antwoord
+        s = self._scherm   # 'I want the volcano instead': dat is geen wijziging maar een beeld van eerder
+        if s and any(b is not s.huidig and b.onderwerp.lower() in verzoek.vraag.lower() for b in s.beelden):
+            return s.zoek_terug(verzoek.vraag)
+        if not HIERVAN.search(verzoek.vraag) and not any(d["naam"] in verzoek.vraag.lower() for d in self._vorige[2]):
+            return None     # dit ging niet over het beeld
+        return HoudBeeld("I am not sure what you would like to change. The size, a colour, the speed, or something in the picture?")
+
     async def _met_model(self, tekst, onbekend):
         meld_tussendoor("Let me build that.")
         return ontleed(tekst, await vraag_model(self._ai(), tekst, onbekend))[0]
@@ -427,7 +499,7 @@ class Simulatie:
         regel = re.sub(r"\b[Tt]he (mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto)\b", lambda m: m[1].capitalize(), regel, flags=re.I)
         return regel
 
-    def _toon(self, tekst, dingen, tempo, antwoord, waar=None):
+    def _toon(self, tekst, dingen, tempo, antwoord, waar=None, vervangt=False):
         beeld = bouw(tekst, dingen, tempo, waar)
         groepen = {}
         for o in beeld["objecten"]:
@@ -441,17 +513,22 @@ class Simulatie:
             antwoord += f" I have no drawing for {' and '.join(vreemd)}, so I used a simple shape."
         feiten = [("You asked for", tekst), ("Change it", "\u201cUltron, slower\u201d, \u201cmake the " + next((d for d in dingen if d["plek"] not in ("weer", "zee")), dingen[0])["naam"] + " bigger\u201d or \u201cadd a moon\u201d"),
                   ("Good to know", "This shows the idea. It is not exact and not to scale.")]
-        self._vorige = (antwoord, tekst, dingen, tempo, waar)
+        self._vorige = nu = (antwoord, tekst, dingen, tempo, waar)
+
+        def herstel():
+            self._vorige = nu
+
         return MetBeeld(antwoord, {
             "scene": "simulatie", "titel": tekst if len(tekst) < 46 else tekst[:44].rsplit(" ", 1)[0] + "…", "onder": "Simulation from your description",
-            "stappen": stappen, "feiten": [{"kop": k, "waarde": w} for k, w in feiten], **beeld})
+            "stappen": stappen, "feiten": [{"kop": k, "waarde": w} for k, w in feiten], **beeld},
+            onderwerp=next((d for d in dingen if d["plek"] not in ("weer", "zee")), dingen[0])["naam"], vervangt=vervangt, herstel=herstel)
 
     async def _pas_aan(self, vraag):
         _, tekst, dingen, tempo, waar = self._vorige
         dingen = copy.deepcopy(dingen)
         if m := SNELHEID.match(vraag):
             snel = m["hoe"] in ("faster", "quicker", "up", "speed up")
-            return self._toon(tekst, dingen, min(4, max(.2, tempo * (1.7 if snel else .55))), "Faster." if snel else "Slower.", waar)
+            return self._toon(tekst, dingen, min(4, max(.2, tempo * (1.7 if snel else .55))), "Faster." if snel else "Slower.", waar, True)
         if EIGEN.search(vraag):
             return None
 
@@ -464,7 +541,7 @@ class Simulatie:
             weg = zoek(m["wat"])
             if not weg or len(weg) == len(dingen):
                 return "I cannot remove that, because nothing would be left." if weg else None
-            return self._toon(tekst, [d for d in dingen if d not in weg], tempo, f"I removed the {weg[0]['naam']}.", waar)
+            return self._toon(tekst, [d for d in dingen if d not in weg], tempo, f"I removed the {weg[0]['naam']}.", waar, True)
         if m := ERBIJ.match(vraag):
             nieuw, onbekend = ontleed(m["wat"])
             if onbekend:
@@ -481,7 +558,7 @@ class Simulatie:
                 else:
                     dingen.append(d)
                 toegevoegd.append(d)
-            return self._toon(tekst, dingen, tempo, f"I added {toegevoegd[0]['naam']}." if toegevoegd[0]["plek"] == "weer" else f"I added the {toegevoegd[0]['naam']}.", waar)
+            return self._toon(tekst, dingen, tempo, f"I added {toegevoegd[0]['naam']}." if toegevoegd[0]["plek"] == "weer" else f"I added the {toegevoegd[0]['naam']}.", waar, True)
         if m := VERANDER.match(vraag):
             stuk, raak = m["wat"], zoek(m["wat"])
             if not raak or re.match(r"(?:it|that) (?:a (?:bit|little) )?shorter", stuk):  # dat gaat over het antwoord
@@ -494,9 +571,13 @@ class Simulatie:
                 doet = "baan"
             elif "to" in woorden and doet == "rijden" and len(raak) > 1:
                 doet = "naar"
+            is_nu = f"The {d['naam']} {'are' if d['aantal'] > 1 else 'is'}"
+            zin = f"I changed the {d['naam']}."
             if factor:
+                zin = f"{is_nu} {'bigger' if factor > 1 else 'smaller'} now."
                 d["maat"] = min(5, max(.2, d["maat"] * factor))
             elif kleur:
+                zin = f"{is_nu} {next(w for w in woorden if w in KLEUREN)} now."
                 d["kleur"] = kleur
             elif re.search(r"\b(?:faster|slower)\b", stuk):
                 d["vaart"] = d.get("vaart", 1) * (1.7 if "faster" in woorden else .55)
@@ -508,15 +589,20 @@ class Simulatie:
                     d["kant"] = "left"
             else:
                 return None
-            return self._toon(tekst, dingen, tempo, f"I changed the {d['naam']}.", waar)
+            return self._toon(tekst, dingen, tempo, zin, waar, True)
         return None
 
 
 def start(jarvis) -> None:
-    simulatie = Simulatie(ai=lambda: jarvis.ai.get("ai_lokaal"))  # nooit het betaalde model
+    simulatie = Simulatie(ai=lambda: jarvis.ai.get("ai_lokaal"), scherm=jarvis.scherm)  # nooit het betaalde model
     jarvis.agenten["simulatie"] = Agent(
         label="Simulator",
         kan="Simulate a scene you describe, such as 'Show me a rocket launching into space', and change it: 'make the rocket bigger'.",
         direct=simulatie.direct,
-        misschien=re.compile(r"(?!)"),
+        functies=[
+            Functie("change_visual", "change something in the picture on the screen: its colour, size or speed, or add or remove something",
+                    simulatie.wijzig, lambda b: simulatie.te_zien()),
+            Functie("new_visual", "the user would like to see a new scene, drawing or animation of something they describe",
+                    simulatie.nieuw, met_over=True, anders="explain"),
+        ],
     )

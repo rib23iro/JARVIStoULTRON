@@ -6,6 +6,8 @@ import json
 import httpx2
 import pytest
 
+from kern.agenten import MetBeeld, Verzoek
+from kern.scherm import Scherm
 from modules.uitleg import EIGEN_ONDERWERPEN, Uitleg, onderwerp, titels
 
 
@@ -227,3 +229,50 @@ def test_geen_uitlegvraag(tekst):
 def test_beurskrach_is_niet_de_beursanimatie():
     nep = NepWiki(kapot=True)
     assert vraag(Uitleg(transport=nep.transport), "How did the stock market crash in 1929?") is None and nep.gevraagd
+
+
+def met_beeld(nep, ai=None, titel="Volcano"):
+    scherm = Scherm()
+    scherm.onthoud(MetBeeld("A volcano is a vent.", {"titel": titel, "scene": "wiki", "stappen": []}))
+    return Uitleg(transport=nep.transport, ai=lambda: ai, scherm=scherm)
+
+
+@pytest.mark.parametrize("tekst", ["And why do they erupt?", "who built it?", "How hot is it inside?", "when did that happen?", "what about their size?"])
+def test_vervolgvraag_gaat_over_het_beeld(tekst):
+    nep, ai = NepRome(), NepAI("Rome had many markets.")
+    antwoord = vraag(met_beeld(nep, ai, "Roman Empire"), tekst)
+    assert "Roman" in nep.gevraagd[0] and (antwoord is None or antwoord.onderwerp == "Roman Empire")
+
+
+@pytest.mark.parametrize("tekst", ["What time is it?", "how did they do that", "What do you think of it?", "Do I need it?", "I like it"])
+def test_geen_vervolgvraag(tekst):
+    nep = NepRome()
+    u = met_beeld(nep) if "they" not in tekst else Uitleg(transport=nep.transport)
+    assert vraag(u, tekst) is None and not nep.gevraagd
+
+
+@pytest.mark.parametrize("zin, over, zoekt", [
+    ("I never understood how volcanoes work", "", "volcanoes"), ("I'm curious about volcanoes", "", "volcanoes"),
+    ("volcanoes, what are they exactly", "volcanoes", "volcanoes")])
+def test_begrepen_als_uitlegvraag(zin, over, zoekt):
+    nep = NepWiki()
+    antwoord = asyncio.run(Uitleg(transport=nep.transport).begrepen(Verzoek(zin, over, [])))
+    assert antwoord.beeld["titel"] == "Volcano" and zoekt in nep.gevraagd[0]
+
+
+def test_begrepen_zonder_onderwerp():
+    nep = NepWiki()
+    assert asyncio.run(Uitleg(transport=nep.transport).begrepen(Verzoek("I wonder about my life", "", []))) is None and not nep.gevraagd
+
+
+def test_vertel_meer():
+    class Lang(NepRome):
+        LANG = {"Roman Empire": "\n".join(f"Paragraph {n} tells something about the empire, " + "and more " * 15 for n in range(6))}
+    ai = NepAI("The army was large.")
+    u = met_beeld(Lang(), ai, "Roman Empire")
+    antwoord = vraag(u, "Tell me more")
+    assert antwoord == "The army was large." and antwoord.vervangt
+    assert "Paragraph 1" in ai.gelezen and "Paragraph 0" not in ai.gelezen
+    vraag(u, "tell me more about it")
+    assert "Paragraph 4" in ai.gelezen and "Paragraph 1" not in ai.gelezen
+    assert "about all I have" in vraag(u, "tell me more")

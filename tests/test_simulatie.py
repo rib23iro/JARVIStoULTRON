@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from modules.simulatie import DOET, GETEKEND, Simulatie, bouw, enkelvoud, ontleed, zoek_vorm
+from kern.agenten import Verzoek
+from modules.simulatie import DOET, GETEKEND, Simulatie, bouw, enkelvoud, in_opdracht, ontleed, zoek_vorm
 
 
 class NepModel:
@@ -133,3 +134,25 @@ def test_de_pagina_kan_alles_tekenen():
         assert plek == "weer" or naam == "zee" or re.search(rf"^    {naam}\(", js, re.M), naam
     for doet in DOET:
         assert f'"{doet}"' in js, doet
+
+
+@pytest.mark.parametrize("zin, opdracht", [
+    ("could the rocket be a bit larger?", "make the rocket bigger"), ("hmm I'd rather have it in blue", "make it blue"),
+    ("the rocket is too small", "make the rocket bigger"), ("it's going too fast", "slower"),
+    ("I don't need the tree", "remove the tree"), ("there should also be a moon", "add a moon"),
+    ("maybe put a dog in there too", "add a dog"), ("I'd like to see a red car with it as well", "add a red car with it"),
+    ("I like it", None), ("could the rocket spin", "let the rocket spin"),
+])
+def test_aanpassen_in_gewone_taal(zin, opdracht):
+    dingen, _ = ontleed("a rocket next to a tree")
+    assert in_opdracht(zin, dingen) == opdracht
+
+
+@pytest.mark.parametrize("zin, over, naam", [
+    ("I'd love to see a whale jumping out of the sea", "", "whale"), ("what would a dog on the moon look like", "a dog on the moon", "dog")])
+def test_nieuw_beeld_in_gewone_taal(zin, over, naam):
+    assert asyncio.run(Praat().sim.nieuw(Verzoek(zin, over, []))).onderwerp == naam
+
+
+def test_niet_te_tekenen_gaat_naar_de_uitleg():
+    assert asyncio.run(Praat().sim.nieuw(Verzoek("I want to see the Roman Empire", "Roman Empire", []))) is None

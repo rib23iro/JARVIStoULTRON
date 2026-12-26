@@ -1,9 +1,8 @@
 import asyncio
-import re
 
 import pytest
 
-from kern.agenten import Agent, Functie, rechtzetting, voer_uit, wat_kan_hij
+from kern.agenten import JA, NEE, Agent, Functie, rechtzetting, voer_uit, wat_kan_hij
 from kern.ai import AIFout
 
 
@@ -11,13 +10,13 @@ class Kiezer:
     def __init__(self, keuze):
         self.keuze, self.gevraagd = keuze, None
 
-    async def kies(self, vraag, keuzes):
+    async def begrijp(self, vraag, keuzes, situatie="", met_over=()):
         self.gevraagd = keuzes
-        return self.keuze
+        return self.keuze and (self.keuze, "")
 
 
 def agent(direct=lambda b: None, doe=lambda v: "Gedaan"):
-    return {"thee": Agent("Thee", "Tea", direct, re.compile("tea"), [Functie("make_tea", "Make tea", doe)])}
+    return {"thee": Agent("Thee", "Tea", direct, [Functie("make_tea", "Make tea", doe)])}
 
 
 def vraag(tekst, agenten, ai):
@@ -30,11 +29,40 @@ def test_zekere_vraag_gaat_zonder_model():
     assert ai.gevraagd is None
 
 
-def test_model_kiest_alleen_bij_twijfel():
-    ai = Kiezer("make_tea")
-    assert vraag("some tea perhaps", agent(), ai) == ("Thee", "Gedaan")
-    ai.gevraagd = None
-    assert vraag("hello", agent(), ai) is None and ai.gevraagd is None  # gewoon gesprek blijft snel
+def test_model_leest_elke_andere_zin():
+    assert vraag("I am parched", agent(), Kiezer("make_tea")) == ("Thee", "Gedaan")
+
+
+def test_functie_die_nu_niet_kan_wordt_niet_aangeboden():
+    a = agent()
+    a["thee"].functies += [Functie("pour", "Pour", lambda v: "Geschonken", kan_nu=lambda b: False)]
+    ai = Kiezer("pour")
+    assert vraag("hello", a, ai) is None and list(ai.gevraagd) == ["make_tea"]
+
+
+def test_andere_functie_als_de_eerste_niet_past():
+    a = agent(doe=lambda v: None)
+    a["thee"].functies[0].anders = "coffee"
+    a["thee"].functies += [Functie("coffee", "Coffee", lambda v: "Koffie", anders="make_tea")]
+    assert vraag("hello", a, Kiezer("make_tea")) == ("Thee", "Koffie")
+
+
+def test_verzonnen_onderwerp_telt_niet():
+    gekregen = []
+
+    class Verzinner:
+        def __init__(self, over): self.over = over
+        async def begrijp(self, vraag, keuzes, situatie="", met_over=()): return "make_tea", self.over
+    a = agent(doe=lambda v: gekregen.append(v.over) or "ok")
+    vraag("I never understood volcanoes", a, Verzinner("volcanoes"))
+    vraag("I never understood volcanoes", a, Verzinner("the Eiffel Tower"))
+    assert gekregen == ["volcanoes", ""]
+
+
+@pytest.mark.parametrize("zin, ja, nee", [("Yes please", True, False), ("Sure, go ahead", True, False), ("No thanks", False, True),
+                                          ("Never mind", False, True), ("yes and no", False, False), ("no idea what that is", False, False)])
+def test_ja_en_nee(zin, ja, nee):
+    assert bool(JA.match(zin)) is ja and bool(NEE.match(zin)) is nee
 
 
 @pytest.mark.parametrize("keuze", [None, "bestaat_niet"])

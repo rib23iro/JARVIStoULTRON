@@ -16,6 +16,7 @@ const Stem = (() => {
   let vrijTot = 0;          // na alleen zijn naam mag je vraag er even zonder naam achteraan
   let sessie = 0;           // verandert bij aan en uit
   let ronde = 0;            // verandert ook bij onderbreken; oud werk wordt dan genegeerd
+  let neemtAfscheid = false;  // je nam afscheid in je eigen woorden: na zijn antwoord sluit het gesprek
   let laatLos = null, overgenomen = false;
 
   // ---------- Wanneer praat iemand? ----------
@@ -143,7 +144,13 @@ const Stem = (() => {
       } else {
         if (wacht && uitkomst.gewekt) open();
         if (uitkomst.gewekt && !uitkomst.tekst) { piep(); vrijTot = Date.now() + 8000; }
-        if (uitkomst.tekst) { await beantwoord(uitkomst.tekst); if (mijn !== ronde) return; laatst = Date.now(); }
+        if (uitkomst.tekst) { 
+          neemtAfscheid = false;
+          await beantwoord(uitkomst.tekst);
+          if (mijn !== ronde) return;
+          laatst = Date.now();
+          if (neemtAfscheid) sluit();
+        }
       }
     } catch (fout) {
       if (mijn !== ronde) return;
@@ -415,6 +422,7 @@ const Stem = (() => {
   return {
     stuk,
     tussendoor,
+    afscheid: () => { neemtAfscheid = true; },
     uit,
     start: () => { if (modus === "uit" && !uitgezet()) aan(); },
     ring: () => (praat ? "spreekt" : modus === "gesprek" && doof ? "denkt" : magVrij() ? "luistert" : "rust"),

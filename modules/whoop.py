@@ -51,7 +51,6 @@ ADVIESVRAAG = re.compile(r"\b(?:improve|better|tips?|advice|schedule|verbeter\w*
 WAAROM = re.compile(r"\b(?:why|should|waarom|moet)\b", re.I)
 EERDER = re.compile(r"\b(?:yesterday|week|month|gisteren|maand|average|gemiddeld\w*)\b", re.I)
 ONTKOPPEL = re.compile(_BELEEFD + r"(?:disconnect|unlink|ontkoppel)\b.{0,20}\bwhoop\b", re.I)
-MISSCHIEN = re.compile(r"\b(?:whoop|hrv|recovered|did i sleep|i slept)\b", re.I)
 
 
 class WhoopFout(Exception):
@@ -315,8 +314,8 @@ def start(jarvis, transport=None) -> None:
         label="Whoop",
         kan='Whoop figures, read only: "What is my recovery?", "How did I sleep?", "What is my strain?"',
         direct=direct,
-        misschien=MISSCHIEN,
-        functies=[Functie("read_whoop", "The user asks for their own recovery, sleep or strain figures", lees)],
+        functies=[Functie("read_whoop", "the user asks how well they themselves slept or recovered, or for their strain or heart figures",
+                          lambda v: None if ADVIESVRAAG.search(v.vraag) else lees(v.vraag))],
     )
 
     async def info_paneel():

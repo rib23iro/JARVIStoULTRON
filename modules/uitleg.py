@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 import httpx2
 from fastapi import HTTPException, Response
 
-from kern.agenten import Agent, MetBeeld, meld_tussendoor
+from kern.agenten import Agent, Functie, MetBeeld, meld_tussendoor
 
 log = logging.getLogger("jarvis")
 
@@ -24,7 +24,7 @@ WIKI = "https://en.wikipedia.org/w/api.php"
 PLAATJES_VAN = ("upload.wikimedia.org", "thumb.wikimedia.org")
 SOORTEN = ("image/jpeg", "image/png", "image/webp", "image/gif")
 MAX_PLAATJE = 4_000_000
-BEWAAR_PLAATJES = 6
+BEWAAR_PLAATJES = 10  # meer dan kern/scherm.py aan beelden bewaart
 
 _BELEEFD = r"^\W*(?:(?:hey|so|ok|okay|and|please|can you|could you|would you|will you|ultron)\W+)*"
 VRAAG = re.compile(
@@ -33,6 +33,9 @@ VRAAG = re.compile(
     r"|(?:tell|teach) (?:me|us)(?: more| something| everything)? about"
     r"|(?:give me )?(?:some )?(?:more )?information (?:about|on)"
     r"|i (?:want|would like) to (?:know|learn)(?: more)? about"
+    r"|i(?:'ve| have)? (?:never|always|still don't|don't) (?:really |quite |fully )?(?:understood|understand|wondered|got|get|knew|know)(?: about)?(?= (?:how|why|what (?:causes?|happens?)) )"
+    r"|i(?:'m| am| was)? (?:also )?(?:really |just |very |always )?(?:curious|wonder(?:ing)?)(?: (?:about|to know))?"
+    r"|(?:help me (?:to )?understand|walk me through|teach (?:me|us))(?: (?:something |a (?:bit|little) )?about)?"
     r"|leg (?:me |mij )?(?:eens )?uit"
     r"|what (?:can|could) you tell (?:me|us) about|what do you know about"
     r"|(?:do|can|could) you (?:know|explain)(?: to me)?(?: about)?"
@@ -44,6 +47,20 @@ EIGEN = re.compile(r"\b(?:i|me|my|mine|we|our|you|your|yourself|this|that|these|
 SPECIFIEK = re.compile(r"\b(?:how|why|what (?:causes?|caused|happens?|happened))\b", re.I)
 AARDE = re.compile(r"(?=.*\bearth\b)(?=.*\b(?:sun|orbit\w*|rotat\w*|spin\w*|revolv\w*)\b)", re.I)
 BEURS = re.compile(r"\b(?:stock ?markets?|stock exchanges?|share market|(?:stocks|shares) work)\b", re.I)
+
+
+# Een vervolgvraag over wat er te zien is: "and why do they erupt?", "who built it?"
+_NAAR = r"(?:it|they|them|he|she|him|her|that|this|those|these|its|their|his)"
+VERVOLG = re.compile(
+    r"^\W*(?:(?:hey|so|ok|okay|and|but|please|well|also|ultron)\W+)*"
+    r"(?:(?:can|could|do) you (?:tell me|explain|know)(?: to me)?\W+)?"
+    r"(?:how|why|what|when|where|who|which)\b"
+    rf"(?:(?: (?!i\b|you\b|we\b)\w+){{0,2}} (?:does|do|did|is|are|was|were|can|could|will|would|has|have) {_NAAR}\b.*"
+    rf"|(?: (?!i\b|you\b|we\b|my\b|your\b)\w+){{1,4}} {_NAAR}\W*$|(?: about)? {_NAAR}\b.*)", re.I | re.S)
+GEEN_VERVOLG = re.compile(r"\b(?:i|me|my|mine|we|our|you|your|time|day|date|weather|late|today|tonight|tomorrow)\b", re.I)
+MEER = re.compile(
+    _BELEEFD + r"(?:(?:tell|show|teach) (?:me|us) (?:(?:a (?:bit|little)|some|something|even) )?more(?: (?:facts?|info(?:rmation)?|details?))?|give (?:me|us) (?:some )?more(?: (?:facts?|info(?:rmation)?|details?))?|what else (?:can|could) you tell (?:me|us)|(?:go on|more|more details?|what else|anything else)|"
+    r"i(?:'d| would) (?:like|love) to (?:know|hear) more|i want to (?:know|hear) more)(?: (?:about|on) (?:it|that|this|them|those))?(?:\W+please)?\W*$", re.I)
 
 
 def onderwerp(vraag: str) -> str | None:
@@ -175,6 +192,13 @@ OPDRACHT = (
 )
 
 
+MEER_OPDRACHT = (
+    "Tell the user the most interesting points from the given Wikipedia text. Use 3 or 4 short, clear sentences in plain words, "
+    "without lists or headings, because it is read aloud. Use only what is in the text and start directly with the first point."
+)
+SAMENVATTING = "Summary of Wikipedia by your local AI model"
+
+
 def schoon_antwoord(tekst: str | None) -> list[str]:
     if not tekst or "NO ANSWER" in tekst.upper():
         return []
@@ -192,7 +216,10 @@ def _past(gezocht: str, titel: str) -> bool:
 
 
 class Uitleg:
-    def __init__(self, wikipedia: bool = True, contact: str = "", transport=None, ai=lambda: None):
+    def __init__(self, wikipedia: bool = True, contact: str = "", transport=None, ai=lambda: None, scherm=None):
+        self._scherm = scherm
+        self._mislukt = ""   # deze vraag net al opgezocht zonder resultaat
+        self._verteld: dict[str, int] = {}  # 'tell me more': hoeveel alinea's van dit artikel je al hoorde
         self.wikipedia = wikipedia
         # Wikipedia weigert zoekopdrachten van programma's die niet zeggen wie je kunt bereiken.
         # Wat er staat kiest de eigenaar zelf (WIKIPEDIA_CONTACT in .env); leeg = niets persoonlijks meesturen.
@@ -206,21 +233,87 @@ class Uitleg:
 
     async def direct(self, berichten):
         vraag = berichten[-1]["content"]
+        if (over := self._scherm and self._scherm.gaat_over(berichten)) and self.wikipedia:
+            if MEER.match(vraag):
+                return await self._meer(over.onderwerp)
+            if len(vraag.split()) <= 14 and VERVOLG.match(vraag) and not GEEN_VERVOLG.search(vraag):
+                return await self._over_dit(vraag, over.onderwerp)
         gezocht = onderwerp(vraag)
         if not gezocht:
             return None
+        if eigen := self._eigen(vraag, gezocht):
+            return eigen
+        if not self._zoekbaar(gezocht):
+            return None
+        return await self._zoek(vraag, gezocht)
+
+    def _eigen(self, vraag, gezocht):
         for scene, herken in (("aarde", AARDE), ("beurs", BEURS)):
             gevonden = herken.search(gezocht) or herken.search(vraag)
             # 'how did the stock market crash in 1929' vraagt iets anders dan de animatie vertelt
             if gevonden and (scene != "beurs" or not stammen(BEURS.sub("", gezocht)) - {"stock", "share"}):
                 eigen = EIGEN_ONDERWERPEN[scene]
-                return MetBeeld(" ".join(s["tekst"] for s in eigen["stappen"]), {"scene": scene, **eigen})
-        if not self.wikipedia or EIGEN.search(gezocht) or len(gezocht.split()) > 10:
-            return None
-        return await self._zoek(vraag, gezocht)
+                return MetBeeld(" ".join(s["tekst"] for s in eigen["stappen"]), {"scene": scene, **eigen},
+                                onderwerp={"aarde": "Earth's orbit", "beurs": "stock market"}[scene])
+        return None
 
-    async def _zoek(self, vraag, gezocht):
-        """None als het niet lukt: dan antwoordt het AI-model gewoon."""
+    def _zoekbaar(self, gezocht) -> bool:
+        # 'they erupt' zonder dat duidelijk is wie 'they' zijn, kun je niet opzoeken
+        return bool(self.wikipedia and not EIGEN.search(gezocht) and len(gezocht.split()) <= 10
+                    and not re.match(rf"{_NAAR}\b", gezocht, re.I))
+
+    async def _over_dit(self, vraag, wat):
+        woorden = " ".join(w for w in re.findall(r"[\w']+", vraag) if stammen(w))
+        antwoord = await self._zoek(f"{vraag.strip()} (This is about: {wat}.)", f"{wat} {woorden}".strip(), streng=True, over=wat)
+        if not antwoord:
+            self._mislukt = vraag
+        return antwoord
+
+    async def begrepen(self, verzoek):
+        """Het AI-model denkt dat je iets uitgelegd wilt krijgen, al klinkt het niet als een vaste vraag."""
+        vraag = verzoek.vraag
+        if vraag == self._mislukt:
+            return None
+        kern = re.search(r"\b(?:how|why|what (?:causes?|caused|happens?|happened)|about)\b.+", vraag, re.I | re.S)
+        kern = kern and re.sub(r"^about ", "", kern[0], flags=re.I)
+        for gezocht in (kern and onderwerp(f"explain {kern}"), verzoek.over and onderwerp(f"explain {verzoek.over}")):
+            if not gezocht:
+                continue
+            if eigen := self._eigen(vraag, gezocht):
+                return eigen
+            if self._zoekbaar(gezocht):
+                return await self._zoek(vraag, gezocht, streng=True)
+        return None
+
+    async def _meer(self, wat):
+        """'Tell me more': de volgende alinea's van hetzelfde artikel, samengevat."""
+        ai = self._ai()
+        if not hasattr(ai, "vat_samen"):
+            return None
+        meld_tussendoor("Let me see what else there is.")
+        try:
+            async with self._http() as http:
+                pagina = await self._artikel(http, wat)
+                if pagina is None:
+                    return None
+                titel = pagina["title"]
+                alineas = await self._alineas(http, titel)
+                begin = self._verteld.get(titel) or max(1, len([a for a in pagina["extract"].split("\n") if len(a) > 120]))
+                stukken = alineas[begin:begin + 3]
+                if not stukken:
+                    return f"That is about all I have on {titel}."
+                delen = schoon_antwoord(await ai.vat_samen(MEER_OPDRACHT, "\n\n".join(a[:1200] for a in stukken)))
+                if not delen:
+                    return None
+                self._verteld[titel] = begin + 3
+                plaatje = await self._plaatje(http, pagina.get("thumbnail", {}).get("source", ""))
+        except (httpx2.HTTPError, ValueError, LookupError, TypeError, AttributeError) as fout:
+            log.warning("Wikipedia niet bereikt (%s)", type(fout).__name__)
+            return None
+        return self._toon(pagina, delen, SAMENVATTING, plaatje, vervangt=True)
+
+    async def _zoek(self, vraag, gezocht, streng=False, over=""):
+        """None als het niet lukt: dan antwoordt het AI-model gewoon. Met streng ook als precies dit er niet staat."""
         try:
             async with self._http() as http:
                 pagina = await self._artikel(http, gezocht)
@@ -232,7 +325,9 @@ class Uitleg:
                     meld_tussendoor("Let me look that up.")
                     if gevonden := await self._beantwoord(http, vraag, gezocht, pagina, bekend):
                         pagina, delen = gevonden
-                        titel, onder = pagina["title"], "Summary of Wikipedia by your local AI model"
+                        titel, onder = pagina["title"], SAMENVATTING
+                    elif streng and stammen(gezocht) - bekend:
+                        return None
                     else:
                         vooraf = "I could not find exactly that, so here is the general story. "
                 plaatje = await self._plaatje(http, pagina.get("thumbnail", {}).get("source", ""))
@@ -240,7 +335,10 @@ class Uitleg:
             log.warning("Wikipedia niet bereikt (%s)", type(fout).__name__)
             return None
 
-        stappen, gesproken = [], 0
+        return self._toon(pagina, delen, onder, plaatje, vooraf, over)
+
+    def _toon(self, pagina, delen, onder, plaatje, vooraf="", over="", vervangt=False):
+        titel, stappen, gesproken = pagina["title"], [], 0
         for zin in delen[:6]:
             stappen.append({"kop": _kop(zin), "tekst": zin})
         for stap in stappen:  # voorlezen: een paar zinnen, de rest staat op het scherm
@@ -256,9 +354,9 @@ class Uitleg:
             "stappen": stappen, "feiten": _feiten(*feiten), "plaatje": plaatje,
             "bron": {"naam": "Read the article on Wikipedia", "url": pagina.get("fullurl", "")},
         }
-        if onder != "From Wikipedia":
+        if onder == SAMENVATTING:
             beeld["feiten"] += _feiten(("Good to know", "A summary can contain mistakes. The article is the source."))
-        return MetBeeld(vooraf + " ".join(s["tekst"] for s in stappen if s.get("voorlezen")), beeld)
+        return MetBeeld(vooraf + " ".join(s["tekst"] for s in stappen if s.get("voorlezen")), beeld, onderwerp=over or titel, vervangt=vervangt)
 
     async def _beantwoord(self, http, vraag, gezocht, pagina, bekend):
         """(artikel, zinnen) met een antwoord op precies deze vraag, of None."""
@@ -273,12 +371,7 @@ class Uitleg:
                 gevonden.setdefault(p["title"], p)
         stukken = []
         for titel in list(gevonden)[:3]:  # één voor één, zoals Wikipedia vraagt
-            r = await http.get(WIKI, params={"action": "query", "format": "json", "formatversion": "2",
-                                             "titles": titel, "prop": "extracts", "explaintext": "1"})
-            r.raise_for_status()
-            tekst = r.json()["query"]["pages"][0].get("extract", "")
-            tekst = re.split(r"\n==+ (?:See also|References|Notes|Further reading|External links|Bibliography)\b", tekst)[0]
-            stukken += [(titel, a.strip()) for a in tekst.split("\n") if len(a) > 120]
+            stukken += [(titel, a) for a in await self._alineas(http, titel)]
         beste = beste_stukken(vraag, stukken, bekend)
         if not beste:
             return None
@@ -292,6 +385,14 @@ class Uitleg:
         artikel = gevonden[bron]
         artikel.setdefault("thumbnail", pagina.get("thumbnail", {}))
         return artikel, delen
+
+    async def _alineas(self, http, titel) -> list[str]:
+        r = await http.get(WIKI, params={"action": "query", "format": "json", "formatversion": "2",
+                                         "titles": titel, "prop": "extracts", "explaintext": "1"})
+        r.raise_for_status()
+        tekst = r.json()["query"]["pages"][0].get("extract", "")
+        tekst = re.split(r"\n==+ (?:See also|References|Notes|Further reading|External links|Bibliography)\b", tekst)[0]
+        return [a.strip() for a in tekst.split("\n") if len(a) > 120]
 
     async def _vraag(self, http, **wat) -> dict:
         r = await http.get(WIKI, params={
@@ -351,12 +452,13 @@ class Uitleg:
 
 def start(jarvis) -> None:
     uitleg = Uitleg(jarvis.instellingen.aan("uitleg", "wikipedia"), jarvis.instellingen.geheim("WIKIPEDIA_CONTACT"),
-                    ai=lambda: jarvis.ai.get("ai_lokaal"))  # nooit het betaalde model
+                    ai=lambda: jarvis.ai.get("ai_lokaal"), scherm=jarvis.scherm)  # nooit het betaalde model
     jarvis.agenten["uitleg"] = Agent(
         label="Explainer",
         kan="Explain a topic with a visual on screen, such as 'Explain how the stock market works'.",
         direct=uitleg.direct,
-        misschien=re.compile(r"(?!)"),  # nooit op een gok van het model
+        functies=[Functie("explain", "the user is curious about, wonders about or wants to understand something in the world: science, history, nature, technology, places",
+                          uitleg.begrepen, met_over=True)],
     )
 
     @jarvis.app.get("/api/uitleg/plaatje/{nummer}")

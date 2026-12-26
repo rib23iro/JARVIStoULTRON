@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from kern.instellingen import Instellingen
+from kern.scherm import Scherm
 
 log = logging.getLogger("jarvis")
 
@@ -28,6 +29,7 @@ class Jarvis:
         self.login = None        # ingevuld door modules/login.py
         self.ai = {}             # AI-modules melden zich hier aan: naam -> object
         self.agenten = {}        # onderdelen die iets doen: naam -> Agent (zie kern/agenten.py)
+        self.scherm = Scherm()   # wat er te zien is en was (zie kern/scherm.py)
         self.achtergrond = []    # async functies die blijven lopen zolang de server draait
         self.panelen = {}        # panelen voor het infoscherm: naam -> functie (zie kern/paneel.py)
         self.geladen = []        # optionele modules die draaien

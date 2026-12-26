@@ -341,18 +341,28 @@ async function verwijder(g) {
   } catch (fout) { meld(fout.message); }
 }
 
+// Ultron bedient het scherm omdat je erom vroeg ("put that away", "next step").
+function bedien(wat, gesproken) {
+  if (wat.doe === "dicht") Uitleg.dicht();
+  if (wat.doe === "info") { Uitleg.dicht(); location.hash = "info"; }
+  if (wat.doe === "stap") Uitleg.naar(wat.stap);
+  if (wat.doe === "pauze" || wat.doe === "verder") Uitleg.pauze(wat.doe === "pauze");
+  if (wat.doe === "afscheid") { if (gesproken) Stem.afscheid(); else Uitleg.dicht(); }
+}
+
 async function vraag(tekst, opnieuw = false, gesproken = false) {
   const mijn = beurt;
   const ai = $("ai").value;
   zetBezig(true);
-  let beeld = false;
+  let beeld = false, bediend = false;
   let antwoord = "", probleem = "", klaar = false, begonnen = false, el = null;
   if (!opnieuw) voegToe("user", tekst, ai);
   el = voegToe("assistant", "", ai);
   denkt(el);
   onderaan(true);
   try {
-    const r = await api("/api/berichten", { methode: "POST", stroom: true, data: { ai, tekst, gesprek_id: gesprekId, opnieuw, gesproken } });
+    const r = await api("/api/berichten", { methode: "POST", stroom: true, data: { ai, tekst, gesprek_id: gesprekId, opnieuw, gesproken,
+      scherm: Uitleg.open() ? "beeld" : location.hash === "#info" ? "info" : "start", stap: Uitleg.stap() } });
     const lezer = r.body.getReader();
     const vertaler = new TextDecoder();
     let rest = "";
@@ -371,9 +381,10 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
           laadLijst().catch(() => {});
         }
         if (deel.tussendoor && !antwoord) { el.replaceChildren(deel.tussendoor); if (gesproken) Stem.tussendoor(deel.tussendoor); }
+        if (deel.scherm) { bediend = true; bedien(deel.scherm, gesproken); }
         if (deel.beeld) { beeld = true; Uitleg.toon(deel.beeld); }
         // Een ander onderwerp zonder beeld sluit het scherm. Een korter antwoord hoort bij het beeld dat er al staat.
-        else if (deel.stuk && !antwoord && !beeld) { if (deel.houd_beeld) Uitleg.kort(deel.stuk); else Uitleg.dicht(); }
+        else if (deel.stuk && !beeld && !bediend) { if (deel.houd_beeld) Uitleg.kort(antwoord + deel.stuk); else if (!antwoord) Uitleg.dicht(); }
         if (deel.bron) el.nextElementSibling.textContent = deel.bron;
         if (deel.stuk) { if (!antwoord) zetRing("spreekt"); antwoord += deel.stuk; if (gesproken) Stem.stuk(deel.stuk); opmaak(el, antwoord); onderaan(); }
         if (deel.fout) probleem = deel.fout;

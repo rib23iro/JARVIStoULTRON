@@ -1,6 +1,7 @@
 """Gratis AI-model op je eigen Mac, via Ollama. Berichten verlaten de Mac niet."""
 
 import json
+import re
 
 import httpx2
 
@@ -38,29 +39,41 @@ class LokaalModel:
             return self._niet_gestart
         return None if namen & {self.model, f"{self.model}:latest"} else self._geen_model
 
-    async def kies(self, vraag, keuzes):
-        """Laat het model een functie kiezen. Lukt dat niet, dan is het gewoon een gesprek."""
-        leeg = {"type": "object", "properties": {}}
-        keuzes = {**keuzes, "no_tool": "Anything else: conversation, questions, advice, stories"}
+    async def begrijp(self, vraag, keuzes, situatie="", met_over=()):
+        """Wat wil de gebruiker? (functie, waar het over gaat), of None: dan is het gewoon een gesprek.
+        Zodra de functie bekend is en het onderwerp niet nodig is (zie met_over), stopt het model: dat scheelt tijd."""
+        keuzes = {**keuzes, "chat": "anything else: conversation, small talk, stories about the user's own life and plans, feelings, "
+                                    "opinions, advice, jokes, writing, maths, thanks, or tasks not listed here"}
+        opdracht = (
+            "You decide what the user of a voice assistant wants. Actions:\n"
+            + "\n".join(f"- {n}: {o}" for n, o in keuzes.items())
+            + "\nChoose chat when no action clearly fits. Reply as JSON with the action, and in 'about' the subject or "
+            "description in the user's own words (empty if there is none).")
         verzoek = {
             "model": self.model,
-            "messages": [
-                {"role": "system", "content": "You are a personal assistant. Call the one function that fits the request."},
-                {"role": "user", "content": vraag},
-            ],
-            "tools": [{"type": "function", "function": {"name": n, "description": o, "parameters": leeg}}
-                      for n, o in keuzes.items()],
-            "stream": False,
+            "messages": [{"role": "system", "content": opdracht},
+                         {"role": "user", "content": f"{situatie}\n\nThe user now says: {vraag}".strip()}],
+            "format": {"type": "object", "required": ["action", "about"], "properties": {
+                "action": {"type": "string", "enum": list(keuzes)}, "about": {"type": "string"}}},
+            "stream": True,
             "keep_alive": "10m",
             "options": {"num_ctx": self.context_tokens, "temperature": 0, "num_predict": 60},
         }
+        tekst = ""
         try:
-            async with self._http() as http:
-                aanroepen = (await http.post("/api/chat", json=verzoek)).json()["message"].get("tool_calls") or []
-            naam = aanroepen[0]["function"]["name"] if len(aanroepen) == 1 else None
+            async with self._http() as http, http.stream("POST", "/api/chat", json=verzoek, timeout=60) as r:
+                r.raise_for_status()
+                async for regel in r.aiter_lines():
+                    tekst += json.loads(regel)["message"]["content"] if regel.strip() else ""
+                    klaar = re.match(r'\s*\{\s*"action"\s*:\s*"(\w+)"', tekst)
+                    if klaar and klaar[1] not in met_over:
+                        tekst = json.dumps({"action": klaar[1]})
+                        break
+            keuze = json.loads(tekst)
+            naam, over = keuze["action"], str(keuze.get("about") or "")
         except (httpx2.HTTPError, ValueError, LookupError, TypeError, AttributeError):
             return None
-        return naam if naam in keuzes and naam != "no_tool" else None
+        return (naam, over) if naam in keuzes and naam != "chat" else None
 
     async def vat_samen(self, opdracht, tekst, max_tokens=220, vorm=None):
         """Een korte tekst op basis van een andere tekst, zo nauwkeurig mogelijk. None als het niet lukt."""

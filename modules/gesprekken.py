@@ -7,7 +7,9 @@ in slaap, dan staat het antwoord er gewoon als je terugkomt.
 import asyncio
 import json
 import logging
+import re
 from datetime import datetime
+from typing import Literal
 
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
@@ -18,6 +20,10 @@ from kern.ai import AIFout
 from kern.paneel import paneel, regel
 
 log = logging.getLogger("jarvis")
+
+HOORT_BIJ_BEELD = re.compile(
+    r"^\W*(?:(?:oh|ah|ok|okay)\W+)*(?:wow|cool|nice|great|beautiful|amazing|interesting|thanks?|thank you|lovely|awesome)\b.{0,30}$"
+    r"|\b(?:it|its|they|them|their|this|that|these|those)\b", re.I)
 
 STRUCTUUR = [
     [
@@ -83,6 +89,8 @@ class NieuwBericht(BaseModel):
     tekst: str = Field(default="", max_length=40000)
     gesprek_id: int | None = None
     gesproken: bool = False  # de vraag is ingesproken en het antwoord wordt voorgelezen
+    scherm: Literal["", "start", "info", "beeld"] = ""  # wat er nu op het scherm staat
+    stap: int = 0  # en bij welke stap van de uitleg
     opnieuw: bool = False  # beantwoord de laatste, onbeantwoorde vraag alsnog
 
 
@@ -122,18 +130,23 @@ def start(jarvis) -> None:
                 ).fetchall()
             rijen = [dict(r) for r in rijen]
             TUSSENDOOR.set(lambda tekst: bezig.wachtrij.put_nowait({"tussendoor": tekst}))
-            if gedaan := await voer_uit(jarvis.agenten, rijen, ai):
+            if gedaan := await voer_uit(jarvis.agenten, rijen, ai, jarvis.scherm):
                 bron, bezig.tekst = gedaan
                 bezig.bewaar = getattr(bezig.tekst, "bewaar", None)
                 if beeld := getattr(bezig.tekst, "beeld", None):
+                    jarvis.scherm.onthoud(bezig.tekst)
                     bezig.wachtrij.put_nowait({"beeld": beeld})  # vóór de tekst: eerst het scherm, dan praten
+                if scherm := getattr(bezig.tekst, "scherm", None):
+                    bezig.wachtrij.put_nowait({"scherm": scherm})
                 bezig.wachtrij.put_nowait({"bron": bron, "stuk": bezig.tekst,
                                               **({"houd_beeld": True} if hasattr(bezig.tekst, "houd_beeld") else {})})
                 return
             berichten = kies_geschiedenis(rijen, ai.geschiedenis_tekens)
+            # Praat je over wat er te zien is ("wow, how old is it?"), dan blijft het staan.
+            houd = {"houd_beeld": True} if jarvis.scherm.open and HOORT_BIJ_BEELD.search(rijen[-1]["content"]) else {}
             async for stuk in ai.antwoord(systeemtekst(inst, gesproken, jarvis.agenten), berichten):
                 bezig.tekst += stuk
-                bezig.wachtrij.put_nowait({"stuk": stuk})
+                bezig.wachtrij.put_nowait({"stuk": stuk, **houd})
             if eerlijk := rechtzetting(bezig.tekst):
                 bezig.tekst += eerlijk
                 bezig.wachtrij.put_nowait({"stuk": eerlijk})
@@ -251,6 +264,7 @@ def start(jarvis) -> None:
                 voeg_toe(db, gesprek["id"], "user", tekst, nieuw.ai)
 
         gesprek_id = gesprek["id"]
+        jarvis.scherm.staat, jarvis.scherm.stap = nieuw.scherm, nieuw.stap
         bezig = lopend[gesprek_id] = Lopend()
         bezig.taak = asyncio.create_task(beantwoord(gesprek_id, nieuw.ai, bezig, nieuw.gesproken))
 

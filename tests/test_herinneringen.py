@@ -64,11 +64,45 @@ def test_antwoord_en_bron(client):
     ("I must not forget to buy milk at six", "buy milk"),
 ])
 def test_model_herkent_een_omweg(client, vraag, tekst):
-    async def kies(vraag, keuzes):
-        return "set_reminder"
-    client.ai.kies = kies
+    begrijpt(client, "set_reminder")
     assert "I will remind you" in zeg(client, vraag)
     assert gezet(client)[0][0] == tekst
+
+
+def begrijpt(client, functie, over=""):
+    async def begrijp(vraag, keuzes, situatie="", met_over=()):
+        return (functie, over) if functie in keuzes else None
+    client.ai.begrijp = begrijp
+
+
+def test_noemt_iets_met_een_tijd_dan_vraagt_hij_het_eerst(client):
+    begrijpt(client, "set_reminder", "pick up my sister")
+    zin = "I have to pick up my sister tomorrow at six"
+    assert zeg(client, zin).startswith("Shall I remind you tomorrow at") and gezet(client) == []
+    assert "not changed anything" in zeg(client, zin, "No thanks") and gezet(client) == []
+    assert "I will remind you" in zeg(client, zin, "Yes please")
+    assert gezet(client)[0][0] == "pick up my sister"
+
+
+def test_vraagt_wanneer_en_onthoudt_wat(client):
+    begrijpt(client, "set_reminder", "call mom")
+    zin = "make sure I call mom, would you"
+    assert zeg(client, zin).endswith("When should I remind you?")
+    begrijpt(client, "")
+    zeg(client, "Good evening")
+    begrijpt(client, "set_reminder", "call mom")
+    assert "I will remind you" in zeg(client, zin, "tomorrow at five")
+    assert gezet(client)[0][0] == "call mom"
+
+
+def test_model_verwijdert_nooit_vanzelf(client):
+    zeg(client, "Remind me tomorrow at nine to call Sam")
+    begrijpt(client, "cancel_reminder")
+    zin = "I already spoke to Sam, so that one can go"
+    assert zeg(client, zin).startswith("Shall I cancel") and len(gezet(client)) == 1
+    zeg(client, zin, "no")
+    assert len(gezet(client)) == 1
+    assert "Done" in zeg(client, zin, "yes") and gezet(client) == []
 
 
 def test_valse_bewering_in_gesprek(client):
@@ -173,3 +207,11 @@ def test_paneel_en_uitzetten(client, maak_client, wijzig):
     uit.jarvis.ai["ai_lokaal"] = NepAI()
     assert zeg(uit, "Remind me at five to call Sam") == "Good evening."
     assert uit.get("/api/herinneringen/meldingen").status_code == 404
+
+
+@pytest.mark.parametrize("zin, over", [("I forgot my keys this morning", "remind to find keys"), ("Email my supplier", "email the supplier"),
+                                       ("We are open until ten", "")])
+def test_misverstand_van_het_model_zet_niets(client, zin, over):
+    begrijpt(client, "set_reminder", over)
+    zeg(client, zin)
+    assert gezet(client) == []
