@@ -128,7 +128,7 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Wens van de eigenaar: geen praatknop en geen knop naar het infoscherm. Hij luistert vanzelf zodra de
   pagina open is. "Hey Ultron" opent het infoscherm. Daar moet elke vraag met "Ultron" beginnen, want de
   eigenaar belt tegelijk met vrienden; al het andere wordt genegeerd en vergeten. Alleen na een kale
-  "Ultron" (piepje) mag de vraag er 8 seconden zonder naam achteraan. Het scherm sluit na
+  "Ultron" (piepje), of na een vraag van Ultron zelf (`antwoord_zonder_naam`, akkoord van de eigenaar 2026-12-26), mag het 8 seconden zonder naam. Het scherm sluit na
   "Ultron, that's all" of na `gesprek_minuten` zonder vraag. Met `altijd_naam = uit` is de naam daar niet nodig. "Microphone on/off" is er alleen voor privacy.
 - Onderbreken (wens van de eigenaar): terwijl hij denkt of praat luistert `hoorMee()` in `stem.js` alleen naar zijn
   naam. Zonder naam gebeurt er niets, want de eigenaar belt met vrienden. Hoort hij zijn naam, dan is hij meteen

@@ -119,6 +119,7 @@ def test_luistert_niet_naar_zijn_eigen_herinnering(client):
 
 def test_gesprek_met_vrienden_wordt_genegeerd(client):
     assert client.get("/api/stem").json()["altijd_naam"] is True
+    assert client.get("/api/stem").json()["antwoord_zonder_naam"] is True
     for zin in ("Remind me at five to call Sam", "That's all", "Did you see the match?"):
         assert luister(client, zin, True) == {"tekst": "", "gewekt": False, "afscheid": ""}
     assert luister(client, "Hey Ultron, that's all", True)["afscheid"]
@@ -188,3 +189,8 @@ def test_stop_is_geen_afscheid_en_geen_timer(client):
     assert luister(client, "Ultron, stop listening", True) == {"tekst": "", "gewekt": False, "afscheid": ""}  # zonder hey
     assert luister(client, "Hey Ultron, stop listening", True)["afscheid"]
     assert luister(client, "Stop the timer")["tekst"] == "Stop the timer"
+
+
+def test_antwoorden_zonder_naam_is_uit_te_zetten(maak_client, wijzig):
+    wijzig("antwoord_zonder_naam = aan", "antwoord_zonder_naam = uit")
+    assert maak_client().get("/api/stem").json()["antwoord_zonder_naam"] is False

@@ -13,6 +13,8 @@ const Stem = (() => {
   let laatst = 0;           // wanneer je voor het laatst iets zei
   let minuten = 10;         // zo lang stilte sluit het gesprek; 0 = nooit
   let altijdNaam = true;
+  let vrijNaVraag = true;   // stelt hij zelf een vraag, dan mag je antwoord 8 seconden zonder naam
+  let isKlaar = false;      // alles is uitgesproken; wat je nu zegt is een antwoord en niet zijn eigen stem
   let vrijTot = 0;          // na alleen zijn naam mag je vraag er even zonder naam achteraan
   let sessie = 0;           // verandert bij aan en uit
   let ronde = 0;            // verandert ook bij onderbreken; oud werk wordt dan genegeerd
@@ -38,7 +40,7 @@ const Stem = (() => {
       meeAanloop.push(blok);
       if (meeAanloop.length > blokken(0.5)) meeAanloop.shift();
       meeLuid = sterkte > grens ? meeLuid + 1 : 0;
-      if (meeLuid >= 4) mee = { opname: meeAanloop, stil: 0, gevraagd: 0, onderweg: false };
+      if (meeLuid >= 4) mee = { opname: meeAanloop, stil: 0, gevraagd: 0, onderweg: false, uitgepraat: isKlaar };
       return;
     }
     mee.opname.push(blok);
@@ -150,6 +152,7 @@ const Stem = (() => {
           if (mijn !== ronde) return;
           laatst = Date.now();
           if (neemtAfscheid) sluit();
+          else if (vrijNaVraag && /\?["')\s]*$/.test(antwoord)) vrijTot = Date.now() + 8000;
         }
       }
     } catch (fout) {
@@ -160,7 +163,12 @@ const Stem = (() => {
     begin();
     vergeetMee();
     doof = false;
-    if (nogBezig && modus === "gesprek") { opname = nogBezig.opname; stil = nogBezig.stil; zonderNaam = false; tijdens = "misschien"; }
+    if (nogBezig && modus === "gesprek") {
+      opname = nogBezig.opname;
+      stil = nogBezig.stil;
+      zonderNaam = nogBezig.uitgepraat && magVrij();  // je antwoordde meteen na zijn vraag
+      tijdens = zonderNaam ? "" : "misschien";
+    }
     toonStand();
   }
 
@@ -193,6 +201,7 @@ const Stem = (() => {
   async function beantwoord(nieuweVraag) {
     const mijn = ronde;
     vergeetMee();
+    isKlaar = false;
     antwoordt = true;
     toonGesprek(nieuweVraag, "");
     stand("Thinking…", "denkt");
@@ -231,6 +240,7 @@ const Stem = (() => {
     await rij;
     if (mijn !== ronde) return;
     praat = false;
+    isKlaar = true;
     await new Promise((r) => setTimeout(r, 300));  // laat de echo uitsterven
   }
 
@@ -391,6 +401,7 @@ const Stem = (() => {
       if (server.reden) throw new Error(server.reden);
       minuten = server.gesprek_minuten;
       altijdNaam = server.altijd_naam;
+      vrijNaVraag = server.antwoord_zonder_naam;
       await api("/api/stem/klaarzetten", { methode: "POST" });
       if (mijn !== sessie) return;
       bron = ctx.createMediaStreamSource(stroom);

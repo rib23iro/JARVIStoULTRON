@@ -215,3 +215,26 @@ def test_misverstand_van_het_model_zet_niets(client, zin, over):
     begrijpt(client, "set_reminder", over)
     zeg(client, zin)
     assert gezet(client) == []
+
+
+def test_biedt_aan_en_doet_het_na_ja(client):
+    zin = "I have to call the bank tomorrow at ten"
+    assert zeg(client, zin).endswith("call the bank?") and gezet(client) == []
+    assert "I will remind you" in zeg(client, zin, "yes please")
+    assert gezet(client)[0][0] == "call the bank"
+
+
+@pytest.mark.parametrize("zin", ["I need to close a deal tomorrow", "Should I call at ten?", "I had to leave at six yesterday", "I have to laugh at that",
+                                 "I have to work every day at nine"])
+def test_biedt_niet_alles_aan(client, zin):
+    assert zeg(client, zin) == "Good evening." and gezet(client) == []
+
+
+def test_ja_op_een_aanbod_van_het_model(client):
+    client.ai.stukken = ("That sounds busy. ", "Would you like me to remind you?")
+    assert zeg(client, "I need to close a deal tomorrow", "Yes, please").endswith("When should I remind you?")
+    assert "I will remind you" in zeg(client, "I need to close a deal tomorrow", "Yes, please", "tomorrow at nine")
+    assert gezet(client)[0][0] == "close a deal"
+    assert zeg(client, "Busy week", "yes") == "What should I remind you about?"
+    zeg(client, "Busy week", "yes", "call my mum", "tomorrow at five")
+    assert ("call my mum", "26T17:00") in gezet(client)

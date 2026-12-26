@@ -42,6 +42,10 @@ WEG = re.compile(
 MISSCHIEN = re.compile(
     r"\b(?:remind\w*|forget|alarms?|timers?|wake me|alert me|notify me|be (?:alerted|notified|woken)|let me know (?:at|in|when|tomorrow|tonight|on)|"
     r"tell me (?:at|in|tomorrow|tonight) |herinner\w*|vergeet|wekker|waarschuw me)", re.I)
+# "I have to pick up my sister tomorrow at six": geen opdracht, wel iets om aan te bieden.
+MOET = re.compile(r"^\W*(?:(?:so|oh|and|well|hey|ultron|by the way)\W+)*(?:i|we)(?: have to| need to| must|(?:'ve| have)? got to| gotta| should)\s+(?P<wat>.+)$", re.I | re.S)
+KLOK = re.compile(r"\b(?:at|by|before|around)\s+(?:about\s+)?(?:\d|" + GETAL + r"\b|noon|midnight|half|quarter)", re.I)
+AANBOD = re.compile(r"\b(?:remind(?:er)?|alert you|notify you)\b[^.!]*\?\W*$", re.I)
 VRAAGT_EROM = re.compile(MISSCHIEN.pattern + r"|\b(?:remember|make sure|nudge|ping)\b", re.I)
 HERHAAL = re.compile(
     r"\b(?:every|each|elke|iedere) (?:\w+ )?(?:day|morning|afternoon|evening|night|week|weekday|month|hour|year|minutes?|"
@@ -186,6 +190,27 @@ class Herinneringen:
         return self._vraag_eerst(f"Shall I remind you {wanneer(moment, self.klok())}: {jouw(taak)}?",
                                  lambda: self._bewaar(taak, moment))
 
+    def _uit_zin(self, zin: str) -> tuple[str, datetime | None] | None:
+        """'I have to call the bank tomorrow at ten' -> ('call the bank', morgen 10:00)"""
+        zin = zin.replace("\u2019", "'")
+        if "?" in zin or HERHAAL.search(zin) or not (m := MOET.match(zin)):
+            return None
+        moment, rest = vind_tijd(m["wat"], self.klok())
+        taak = " ".join(rest.replace("\x00", " ").split()).strip(" ,.;:!?")
+        return (taak, moment if moment and moment > self.klok() else None) if taak and len(taak) < 100 else None
+
+    def _neem_aan(self, zin: str, ja: str) -> str:
+        """Het AI-model bood uit zichzelf een herinnering aan en je zei ja. Dan moet dat ook gebeuren."""
+        kan = self._uit_zin(zin)
+        if not kan:
+            self._kern[ja] = "remind me"
+            return WAT
+        taak, moment = kan
+        if moment and KLOK.search(zin):
+            return self._bewaar(taak, moment)
+        self._kern[ja] = f"remind me to {taak}"
+        return f"Of course. {WANNEER}"
+
     def annuleer_voorstel(self, vraag: str) -> str | None:
         """Verwijderen gebeurt nooit op een gok van het model: hij vraagt het eerst."""
         rijen = self.komend()
@@ -247,8 +272,13 @@ class Herinneringen:
         if zin and zin == vorige and (JA.match(vraag) or NEE.match(vraag)):
             self._voorstel = ("", None)
             return doe() if JA.match(vraag) else "Very well. I have not changed anything."
+        if JA.match(vraag) and AANBOD.search(vorige) and len(berichten) > 2:
+            return self._neem_aan(berichten[-3]["content"], berichten[-1]["content"])
         if ZET.search(vraag):
             return self.zet(vraag)
+        if KLOK.search(vraag) and not VRAAGT_EROM.search(vraag) and not vorige.endswith((WANNEER, WAT, WELKE)) and (kan := self._uit_zin(vraag)) and kan[1]:
+            taak, moment = kan
+            return self._vraag_eerst(f"Shall I remind you {wanneer(moment, self.klok())}: {jouw(taak)}?", lambda: self._bewaar(taak, moment))
         if WEG.search(vraag):
             return self.annuleer(vraag)
         if TOON.search(vraag):

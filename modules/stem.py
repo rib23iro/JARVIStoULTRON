@@ -220,7 +220,7 @@ def start(jarvis) -> None:
     @app.get("/api/stem")
     def status():
         return {"reden": luisteraar.reden() or spreker.reden(), "gesprek_minuten": minuten,
-                "altijd_naam": altijd_naam}
+                "altijd_naam": altijd_naam, "antwoord_zonder_naam": inst.aan("stem", "antwoord_zonder_naam")}
 
     @app.post("/api/stem/klaarzetten")
     async def klaarzetten():
