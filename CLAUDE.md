@@ -18,7 +18,7 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [ ] De eigenaar heeft de stem met een echte microfoon geprobeerd
 - [x] Agentsysteem en eenmalige herinneringen, hardop en met een melding
 - [x] Whoop-agent (alleen lezen), getest met een nagebootste WHOOP
-- [x] De eigenaar heeft Whoop echt gekoppeld (2026-12-26); of de verbinding zichzelf na een uur vernieuwt is nog niet gezien
+- [x] De eigenaar heeft Whoop echt gekoppeld (2026-12-26); de verbinding vernieuwt zichzelf
 - [x] Uitleg met beeld: eigen scherm met twee animaties (aarde en zon, beurs) en Wikipedia voor de rest
 - [x] Beeld van elke beschrijving ("Ultron, show me a rocket launching into space"), daarna aan te passen
 - [ ] De eigenaar heeft dat met zijn eigen stem en eigen ideeën geprobeerd
@@ -137,6 +137,8 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
 - Onderbreken (wens van de eigenaar): terwijl hij denkt of praat luistert `hoorMee()` in `stem.js` alleen naar zijn
   naam. Zonder naam gebeurt er niets, want de eigenaar belt met vrienden. Hoort hij zijn naam, dan is hij meteen
   stil en luistert hij de zin af. Lekt zijn eigen stem in de microfoon, dan herkent `is_echo()` zijn eigen zinnen.
+- Whisper blijft soms hangen en schrijft dan tientallen keren "Ultron, stop." (gemeld door de eigenaar 2026-12-26; gebeurt met elke hint).
+  `zonder_herhaling()` maakt daar één keer van. "Stop, Ultron" en meerdere keren stop tellen als één stop.
 - Eén tabblad tegelijk heeft de microfoon (Web Locks); het nieuwste wint.
 - De standaardbrowser van de eigenaar is Safari. Daar is dit niet automatisch te testen; getest in Edge.
 - Tests gebruiken `tests/proefconfig/`, niet `config/`. Zet een nieuwe instelling in allebei.

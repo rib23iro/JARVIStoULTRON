@@ -68,6 +68,7 @@ class Wekwoord:
         self._begin = re.compile(rf"^\W*(?:hey|hi|hé|hè|he|hee|hej|hai|hoi|okay|ok)\W+{naam}", re.I)
         # Midden in een zin, als je doorpraat zonder pauze: dan telt alleen een duidelijk "hey".
         self._midden = re.compile(rf"^.*\b(?:hey|hé)\W+{naam}", re.I | re.S)
+        self._los = re.compile(rf"\b{naam}", re.I)
         self._naam = re.compile(rf"^\W*{naam}", re.I)
         # Terwijl hij praat kan er van alles vóór staan, ook zijn eigen stem. Dan telt de naam midden in een zin
         # alleen als er meteen een opdracht als "stop" of "shorter" achteraan komt, en verder niets.
@@ -87,15 +88,53 @@ class Wekwoord:
         gevonden = self._ergens.match(tekst)
         return self.zonder_naam(tekst[gevonden.end():]) if gevonden else ""
 
+    def is_stop(self, tekst: str) -> bool:
+        """Ook "Stop. Ultron, stop. Stop it!" is gewoon stop."""
+        delen = [d for d in re.split(r"[.,!?…]+", self._los.sub(" ", tekst)) if re.search(r"\w", d)
+                 and not re.fullmatch(r"\W*(?:ok|okay|please|no|hey|now|thanks|thank you)\W*", d, re.I)]
+        return bool(STOP.match(tekst)) or bool(delen) and all(STOP.match(d) for d in delen)
+
+    def noemt(self, tekst: str) -> bool:
+        return bool(self._los.search(tekst))
+
     def zonder_naam(self, tekst: str) -> str:
         while gevonden := self._naam.match(tekst):
             tekst = tekst[gevonden.end():]
         return tekst.strip()
 
 
+VASTGELOPEN = 6  # zo vaak achter elkaar hetzelfde zegt geen mens
+
+
+def zonder_herhaling(tekst: str) -> str:
+    """Whisper blijft soms hangen: "Ultron, stop. Ultron, stop. Ultron, stop. ..." Drie keer of vaker hetzelfde wordt één keer.
+    Stond er al een echte zin voor en herhaalt hij daarna eindeloos, dan is dat laatste verzonnen en valt het weg."""
+    woorden = tekst.split()
+    kaal = [re.sub(r"\W", "", w).lower() or w for w in woorden]
+    i = 0
+    while i < len(woorden):
+        for lengte in range(1, min(12, (len(woorden) - i) // 3) + 1):
+            einde = i
+            while einde + lengte < len(kaal) and kaal[einde] == kaal[einde + lengte]:
+                einde += 1
+            keer = (einde - i) // lengte + 1
+            if keer < 3 or all(w.isdigit() for w in kaal[i:i + lengte]):  # 'zero six, 11 11 11' is een nummer
+                continue
+            na = einde + lengte
+            if na == len(kaal) - 1 and kaal[na - lengte].startswith(kaal[na]):
+                na += 1      # het laatste woord is halverwege afgekapt
+            elif na < len(kaal):
+                na = i + keer * lengte
+            houd = [] if i and keer >= VASTGELOPEN else woorden[i:i + lengte]
+            woorden[i:na], kaal[i:na] = houd, kaal[i:i + len(houd)]
+            break
+        i += 1
+    return " ".join(woorden)
+
+
 def schoon_gehoord(tekst: str) -> str:
     """Whisper schrijft geluiden als [BLANK_AUDIO] of (music). Dat is geen spraak."""
-    return " ".join(re.sub(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪", " ", tekst).split())
+    return zonder_herhaling(re.sub(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*|♪", " ", tekst))
 
 
 def schoon_om_te_spreken(tekst: str) -> str:
@@ -251,7 +290,7 @@ def start(jarvis) -> None:
             return {"tekst": "", "gewekt": False, "afscheid": ""}
         if not gewekt and not wekwoord:  # hij verwacht al iets van je: de naam hoeft er niet bij
             opdracht = "" if is_geruis(tekst) else naam_oproep.zonder_naam(tekst)
-        if STOP.match(opdracht):
+        if naam_oproep.is_stop(opdracht) or (kort and naam_oproep.noemt(tekst) and naam_oproep.is_stop(tekst)):  # ook "Stop, Ultron"
             gewekt, opdracht = True, ""  # hetzelfde als alleen zijn naam: hij wacht op je volgende vraag
         # Niet voor Ultron? Dan is opdracht leeg en gaat de tekst nergens heen.
         return {"tekst": opdracht, "gewekt": gewekt, "afscheid": TOT_ZIENS if AFSCHEID.match(opdracht) else ""}

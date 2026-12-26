@@ -194,3 +194,43 @@ def test_stop_is_geen_afscheid_en_geen_timer(client):
 def test_antwoorden_zonder_naam_is_uit_te_zetten(maak_client, wijzig):
     wijzig("antwoord_zonder_naam = aan", "antwoord_zonder_naam = uit")
     assert maak_client().get("/api/stem").json()["antwoord_zonder_naam"] is False
+
+
+@pytest.mark.parametrize("gehoord, verwacht", [
+    ("Ultron, stop. " * 40 + "Ultron, sto", "Ultron, stop."),              # de foto van de eigenaar
+    ("stop. " + "Ultron, stop. " * 40 + "Ultron, stop", "stop. Ultron,"),
+    ("Ultron, " * 60, "Ultron,"),
+    ("Ultron, what time is it? " + "Ultron, stop. " * 30, "Ultron, what time is it?"),
+    ("Ultron, stop, stop, stop!", "Ultron, stop,"),
+    ("Ultron, stop. Ultron, stop.", "Ultron, stop. Ultron, stop."),
+    ("Ultron, call 06 11 11 11 11", "Ultron, call 06 11 11 11 11"),
+    ("Ultron, show me a very very big rocket", "Ultron, show me a very very big rocket"),
+    ("", ""),
+])
+def test_vastgelopen_spraakherkenning(gehoord, verwacht):
+    assert schoon_gehoord(gehoord) == verwacht
+
+
+@pytest.mark.parametrize("gehoord", ["Ultron, stop. " * 40 + "Ultron, sto", "stop. " + "Ultron, stop. " * 40 + "Ultron, stop", "Ultron, stop, stop, stop!",
+                                     "Ultron, stop. Ultron, stop.", "Hey Ultron, stop. Stop it. Ultron, stop!", "Stop, Ultron", "Okay, enough, Ultron."])
+def test_vaak_stop_is_gewoon_stop(maak_client, gehoord):
+    client = maak_client()
+    client.luisteraar = client.jarvis.stem[0]
+    client.luisteraar.reden = lambda: None
+    client.luisteraar.versta = lambda geluid: schoon_gehoord(gehoord)
+    r = client.post("/api/stem/luister?wekwoord=1&kort=1", content=b"\0\0" * 16000).json()
+    assert r["gewekt"] and r["tekst"] == ""
+    # ook midden in zijn eigen zin, en als hij je antwoord zonder naam verwacht
+    assert client.post("/api/stem/luister", content=b"\0\0" * 16000).json()["tekst"] == ""
+
+
+@pytest.mark.parametrize("zin", ["stop the car", "Ultron", "", "stop, what time is it", "how do I stop a leak"])
+def test_dit_is_geen_stop(zin):
+    assert not Wekwoord(["Ultron"]).is_stop(zin)
+
+
+def test_stop_zonder_naam_tijdens_een_belgesprek_doet_niets(maak_client):
+    client = maak_client()
+    luisteraar = client.jarvis.stem[0]
+    luisteraar.reden, luisteraar.versta = lambda: None, lambda geluid: "Stop, that is so funny"
+    assert client.post("/api/stem/luister?wekwoord=1&kort=1", content=b"\0\0" * 16000).json() == {"tekst": "", "gewekt": False, "afscheid": ""}
