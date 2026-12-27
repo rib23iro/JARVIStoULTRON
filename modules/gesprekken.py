@@ -158,7 +158,10 @@ def start(jarvis) -> None:
             berichten = kies_geschiedenis(rijen, ai.geschiedenis_tekens)
             # Praat je over wat er te zien is ("wow, how old is it?"), dan blijft het staan.
             houd = {"houd_beeld": True} if jarvis.scherm.open and HOORT_BIJ_BEELD.search(rijen[-1]["content"]) else {}
-            async for stuk in ai.antwoord(systeemtekst(inst, gesproken, jarvis.agenten), berichten):
+            systeem = systeemtekst(inst, gesproken, jarvis.agenten)
+            if ai_naam == "ai_lokaal":   # eigen notities gaan nooit naar een model op internet
+                systeem = "\n\n".join([systeem, *filter(None, (lees(rijen[-1]["content"]) for lees in jarvis.leest_mee))])
+            async for stuk in ai.antwoord(systeem, berichten):
                 bezig.tekst += stuk
                 bezig.wachtrij.put_nowait({"stuk": stuk, **houd})
             if eerlijk := rechtzetting(bezig.tekst):

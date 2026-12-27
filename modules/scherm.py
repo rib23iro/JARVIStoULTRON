@@ -35,6 +35,7 @@ GEWOON = set("""the that this those these show shows shown showed see saw look l
 TERUG = re.compile(r"\b(?:back|previous|before|return|earlier|last|other|undo)\b", re.I)
 WEG = re.compile(r"\b(?:clos\w*|hid\w*|away|off|rid|enough|clear\w*|wipe|disappear|vanish|shut|dismiss|remove|gone|look\w*|see\w*|done|stop)\b", re.I)
 VERDER = re.compile(r"\b(?:next|step|part|further|forward|on|skip|continue|after)\b", re.I)
+BUITEN = re.compile(r"^\W*(?:(?:hey|ultron|please|can you|could you)\W+)*(?:call|phone|text|e-?mail|message|order|buy|pay)\b", re.I)
 NOG_EENS = re.compile(r"\b(?:again|repeat|sa(?:y|id)|hear|heard|catch|caught|miss(?:ed)?|pardon|sorry|once more|one more time|listening|huh|what was that|louder)\b", re.I)
 STAP_TERUG = re.compile(r"\b(?:back|previous|before|last|earlier)\b", re.I)
 
@@ -174,7 +175,7 @@ def start(jarvis) -> None:
         functies=[
             Functie("go_back", "return to the screen or visual that was open before this one", lambda v: terug() if TERUG.search(v.vraag) else None),
             Functie("show_earlier_visual", "show a visual, picture or animation from earlier in the conversation once more",
-                    lambda v: zoek_terug(v.vraag), lambda b: bool(s.beelden)),
+                    lambda v: None if BUITEN.match(v.vraag) else zoek_terug(v.vraag), lambda b: bool(s.beelden)),
             Functie("close_screen", "close, hide or put away what is on the screen now", lambda v: dicht() if WEG.search(v.vraag) else None, lambda b: s.open or s.staat == "kaart"),
             Functie("main_screen", "go to the main info screen or dashboard", lambda v: info() if re.search(r"\b(?:screen|dashboard|home|overview|page|panels?|main)\b", v.vraag, re.I) else None),
             Functie("next_step", "go to the next step of the visual on the screen", lambda v: stap(1) if VERDER.search(v.vraag) else None, beeld_open),

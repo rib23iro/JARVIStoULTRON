@@ -29,7 +29,8 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [ ] De eigenaar heeft gewone taal met zijn eigen stem geprobeerd (tot nu toe getypt en met nagespeelde spraak)
 - [ ] De eigenaar heeft onderbreken met echte luidsprekers en microfoon geprobeerd
 - [x] Deel 1 van "een persoon met gereedschap" (2026-12-27): vervolgvragen, een eigen mening, 10 beurten geheugen, korte zin plus kaart
-- [ ] Deel 2, elk eerst een eigen plan en akkoord: remember (een feit, een bestand met datum), search_brain (eigen bestanden, altijd de bron noemen),
+- [x] Remember (2026-12-27): "Remember that my supplier needs three weeks", verbeteren, vergeten en terugvragen
+- [ ] Deel 2, elk eerst een eigen plan en akkoord: search_brain (eigen bestanden, altijd de bron noemen),
       Shopify, research_web (vertaald naar zijn eigen cijfers; gratis zoeken is nog uit te zoeken), read_inbox en agenda (alleen lezen),
       brief_me en plan_day (hooguit vijf punten, op volgorde van wat geld oplevert). Nog te vragen: welke map, welke mail- en agenda-app.
 - [ ] Shopify, plan akkoord (2026-12-26), nog niets gebouwd. Alleen lezen (read_orders, read_products, read_inventory), geen klantgegevens.
@@ -73,6 +74,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/infoscherm.py`, `systeem.py` | Infoscherm en computermeters, ook uit te zetten |
 | `modules/stem.py` | Luisteren en praten, ook uit te zetten. `stem_model.py` haalt het model op |
 | `modules/herinneringen.py`, `web/herinneringen.js` | De agent voor herinneringen, ook uit te zetten |
+| `modules/geheugen.py` | De agent die feiten onthoudt: één feit, één bestand in `data/memory/`, ook uit te zetten |
 | `modules/whoop.py` | De agent voor Whoop: herstel, slaap, inspanning. Alleen lezen, ook uit te zetten |
 | `modules/uitleg.py`, `web/uitleg.js` | Uitleg met beeld op een eigen scherm, ook uit te zetten |
 | `modules/simulatie.py`, `web/simulatie.js` | Een bewegend beeld van wat je beschrijft, ook uit te zetten |
@@ -199,6 +201,17 @@ Wens van de eigenaar (2026-12-27): praten is de standaard, gereedschap alleen al
   Van Whoop-antwoorden staat daar alleen `NIET_BEWAARD`.
 - `herinnering` in `ai_lokaal.py` weegt zwaar bij dit kleine model. "Je kunt niets uitvoeren" staat er alleen bij opdrachten (`TAAK`); stond het er altijd,
   dan weigerde hij gewone vragen ("is 60 euro te duur?"). Test na elke wijziging met echte gesprekken.
+
+## Onthouden
+
+- Eén feit is één tekstbestand met de datum in de naam. De code schrijft de eigen woorden van de eigenaar op, nooit het AI-model. Zonder
+  duidelijk verzoek vraagt hij eerst "Shall I write down ...?". Verwijderen vraagt altijd en gaat via `/usr/bin/trash` naar de prullenmand.
+- Verbeteren herschrijft alleen de notitie die hij net schreef; bij een oudere komt er een nieuwe bij. De nieuwste telt.
+- "Remember to ..." is een herinnering, "remember that ..." een feit. Kan het allebei, dan vraagt hij het.
+- Wachtwoorden, pincodes en kaart- of rekeningnummers weigert hij (`GEHEIM`); de zin staat dan nog wel in de chat.
+- `jarvis.leest_mee`: bij een gewoon gesprek leest alleen het lokale model passende notities mee, nooit Claude.
+- Het kleine model vergelijkt tijden niet betrouwbaar (gemeten): staat er een duur in de vraag en in de notitie, dan leest de code de notitie voor.
+- De dagelijkse back-up bewaart de notities in een zip; een verwijderde notitie staat daar dus nog hooguit `dagelijkse_backups` back-ups in.
 
 ## Gewone taal
 

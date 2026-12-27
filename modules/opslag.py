@@ -7,6 +7,7 @@ Voor elke wijziging aan een bestaande database wordt eerst een back-up gemaakt.
 
 import os
 import sqlite3
+import zipfile
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -84,9 +85,22 @@ class Opslag:
         doel = self.backupmap / f"{datetime.now():%Y-%m-%d}_dagelijks.db"
         if not doel.exists():
             self._kopieer(doel)
+            self._kopieer_notities(doel)
         oud = sorted(self.backupmap.glob("*_dagelijks.db"))[: -max(1, self.dagelijkse_backups)]
         for pad in oud:
             pad.unlink()
+            pad.with_suffix(".zip").unlink(missing_ok=True)
+
+    def _kopieer_notities(self, doel: Path) -> None:
+        # Alleen dagelijks: die back-ups ruimen zichzelf op, dus een verwijderde notitie verdwijnt daar ook uit.
+        if (notities := self.map / "memory").is_dir():   # de notities van Ultron (modules/geheugen.py)
+            zip_ = doel.with_suffix(".zip")
+            half = doel.with_suffix(".zipbezig")
+            with zipfile.ZipFile(half, "w", zipfile.ZIP_DEFLATED) as z:
+                for pad in notities.glob("*.txt"):
+                    z.write(pad, pad.name)
+            os.chmod(half, 0o600)
+            half.replace(zip_)
 
     def _kopieer(self, doel: Path) -> None:
         # Eerst een tijdelijk bestand: een half gelukte kopie lijkt zo nooit een goede back-up.

@@ -30,6 +30,7 @@ class Jarvis:
         self.ai = {}             # AI-modules melden zich hier aan: naam -> object
         self.agenten = {}        # onderdelen die iets doen: naam -> Agent (zie kern/agenten.py)
         self.scherm = Scherm()   # wat er te zien is en was (zie kern/scherm.py)
+        self.leest_mee = []      # functies: vraag -> tekst die het gratis model erbij krijgt in een gewoon gesprek
         self.achtergrond = []    # async functies die blijven lopen zolang de server draait
         self.panelen = {}        # panelen voor het infoscherm: naam -> functie (zie kern/paneel.py)
         self.geladen = []        # optionele modules die draaien

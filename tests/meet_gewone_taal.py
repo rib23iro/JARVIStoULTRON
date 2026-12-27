@@ -29,6 +29,7 @@ def soort(uit,ber):
     if uit is None: return "chat"
     l,a=uit
     if isinstance(a,Bedien): return a.scherm["doe"]
+    if l=="Memory": return next((n for b,n in (("Very good","set"),("I wrote","note"),("Shall I write","ask_note"),("Shall I remove","ask_forget"),("You told me","recall"),("I have","recall")) if a.startswith(b)),"other:"+a)
     if isinstance(a,MetBeeld):
         if a.plek is not None: return "show:"+s.beelden[a.plek].onderwerp
         if a.beeld["scene"]=="simulatie": return "change" if a.vervangt else "draw"
@@ -46,6 +47,10 @@ def soort(uit,ber):
 async def zet(st):
     s.beelden,s.plek,s.staat=[],-1,"info"
     with j.opslag.verbinding() as db: db.execute("DELETE FROM herinneringen")
+    for n in j.geheugen.notities(): n.pad.unlink()
+    if st=="M":
+        for f in ("My supplier needs three weeks","Sam likes tea","Lisa handles the returns","My printer charges 12 euros per hoodie"): j.geheugen.bewaar(f)
+        return H("hello","Good evening.")
     if st=="N": return H("hello","Good evening. How are you?")
     w=await nepzoek("","volcano"); w=MetBeeld("A volcano is a vent in the crust.",{**w.beeld,"titel":"Volcano"},onderwerp="Volcano"); s.onthoud(w)
     r=(await voer_uit(j.agenten,H("Show me a rocket launching into space"),object(),s))[1]; s.onthoud(r)
