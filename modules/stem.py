@@ -280,9 +280,20 @@ def start(jarvis) -> None:
                 raise HTTPException(413, "That was too long. Speak for at most 30 seconds at a time.")
         if len(geluid) % 2:
             raise HTTPException(400, "This is not a valid recording.")
-        if spreker.hoorde_zichzelf(len(geluid) / 2 / RITME):  # een herinnering is geen vraag
-            return {"tekst": "", "gewekt": False, "afscheid": ""}
+        niets, duur = {"tekst": "", "gewekt": False, "afscheid": ""}, len(geluid) / 2 / RITME
+        zichzelf, gevraagd = spreker.hoorde_zichzelf(duur), jarvis.aanbod.actief(duur)
+        if zichzelf and not gevraagd:  # een herinnering is geen vraag
+            return niets
         tekst = await asyncio.to_thread(luisteraar.versta, bytes(geluid)) if geluid else ""
+        # Hij begon zelf ("Shall I give you your brief?"): alleen een duidelijk ja of nee telt.
+        if gevraagd and (inst.aan("stem", "antwoord_zonder_naam") or naam_oproep.noemt(tekst)):
+            # Zijn eigen vraag kan nog vooraan in de opname staan, soms zonder vraagteken.
+            laatste = re.sub(r"^.*(?:\?|\byour brief\b)", "", tekst, flags=re.I | re.S)
+            keus = jarvis.aanbod.antwoord(naam_oproep.na_naam(laatste) or laatste)
+            if keus is not None:
+                return {"tekst": keus, "gewekt": bool(keus), "afscheid": ""}
+        if zichzelf:
+            return niets
         gewekt, opdracht = naam_oproep.zoek(tekst, kort, tijdens)
         if gestopt:  # hij hoorde zijn naam al en is stil; vóór je vraag staat misschien nog zijn eigen stem
             gewekt, opdracht = True, opdracht or naam_oproep.na_naam(tekst)

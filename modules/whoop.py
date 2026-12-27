@@ -314,6 +314,29 @@ def start(jarvis, transport=None) -> None:
         dagen = [(NAAM[s].capitalize(), f"{cijfers[s]['dag']:%A} {cijfers[s]['dag'].day} {cijfers[s]['dag']:%B}") for s in gevraagd if cijfers[s]]
         return Kaart(" ".join(delen), "Whoop", "Your latest figures", regels, dagen, bewaar=NIET_BEWAARD)
 
+    async def brief(nu: datetime):
+        """Alleen cijfers van vandaag. `prive`: ze komen niet in het gesprek en niet bij het AI-model."""
+        from modules.briefing import Deel
+        if not w.gekoppeld():
+            return None
+        try:
+            cijfers = await w.cijfers()
+        except WhoopFout:
+            return Deel(regels=[("Whoop", "Could not be reached just now")])
+        vandaag = {s: c for s in ("slaap", "herstel") if (c := cijfers[s]) and c["dag"] == nu.date()}
+        if not vandaag:
+            return Deel("WHOOP has no sleep for last night yet.")
+        zinnen = []
+        if s := vandaag.get("slaap"):
+            uren, minuten = divmod(s["minuten"], 60)
+            zinnen.append(f"you slept {uren} hours and {minuten} minutes")
+        if h := vandaag.get("herstel"):
+            zinnen.append(f"your recovery is {h['procent']} percent")
+        zin_ = ", and ".join(zinnen)
+        return Deel(zin_[0].upper() + zin_[1:] + ".", [r for s, c in vandaag.items() for r in details(s, c)], prive=True)
+
+    jarvis.brief_delen["whoop"] = (10, brief)
+
     async def ontkoppel() -> str:
         if not w.gekoppeld():
             return "Whoop is not connected."

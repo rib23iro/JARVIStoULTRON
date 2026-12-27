@@ -234,3 +234,30 @@ def test_stop_zonder_naam_tijdens_een_belgesprek_doet_niets(maak_client):
     luisteraar = client.jarvis.stem[0]
     luisteraar.reden, luisteraar.versta = lambda: None, lambda geluid: "Stop, that is so funny"
     assert client.post("/api/stem/luister?wekwoord=1&kort=1", content=b"\0\0" * 16000).json() == {"tekst": "", "gewekt": False, "afscheid": ""}
+
+
+@pytest.mark.parametrize("gehoord, tekst", [
+    ("Yes, please.", "Give me my brief"), ("Good morning. Shall I give you your brief? Yes.", "Give me my brief"), ("Hey Ultron, yes.", "Give me my brief"),
+    ("Good morning, shall I give you your brief, yes.", "Give me my brief"), ("Good morning, shall I give you your brief", ""),
+    ("Not now.", ""), ("Yeah, I told him that yesterday.", ""), ("Okay.", ""), ("Shall I give you your brief?", "")])
+def test_kort_antwoord_als_hij_zelf_begon(client, gehoord, tekst):
+    client.jarvis.aanbod.begin("Give me my brief")
+    client.jarvis.aanbod.gevraagd()
+    uit = luister(client, gehoord, wekwoord=True)
+    assert uit["tekst"] == tekst and uit["gewekt"] is bool(tekst)
+
+
+def test_zonder_aanbod_betekent_ja_niets(client):
+    assert not luister(client, "Yes, please.", wekwoord=True)["gewekt"]
+
+
+def test_kort_antwoord_is_uit_te_zetten(maak_client, wijzig):
+    wijzig("antwoord_zonder_naam = aan", "antwoord_zonder_naam = uit")
+    client = maak_client()
+    client.luisteraar, client.spreker = client.jarvis.stem
+    client.luisteraar.pad.parent.mkdir(parents=True)
+    client.luisteraar.pad.touch()
+    client.jarvis.aanbod.begin("Give me my brief")
+    client.jarvis.aanbod.gevraagd()
+    assert not luister(client, "Yes, please.", wekwoord=True)["gewekt"]
+    assert luister(client, "Yes, Ultron.", wekwoord=True)["tekst"] == "Give me my brief"

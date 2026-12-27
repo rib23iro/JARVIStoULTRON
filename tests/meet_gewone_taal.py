@@ -1,6 +1,7 @@
 """Meet hoe goed het echte lokale model gewone zinnen begrijpt. Geen pytest: Ollama moet aan staan.
 
-    .venv/bin/python tests/meet_gewone_taal.py
+    .venv/bin/python tests/meet_gewone_taal.py            alles
+    .venv/bin/python tests/meet_gewone_taal.py T V        alleen deze groepen (zo kun je hem in twee helften tegelijk draaien)
 
 Wikipedia wordt nagebootst en alles gebeurt in een tijdelijke map. Zinnen staan in gewone_zinnen.py:
 V = raketbeeld open na een vulkaan, W = vulkaanuitleg open, I = infoscherm, R = met een herinnering, N = nog niets getoond.
@@ -31,6 +32,9 @@ def soort(uit,ber):
     l,a=uit
     if isinstance(a,Bedien): return a.scherm["doe"]
     if l=="Mac": return next((n for b,n in (("Shall I open","ask_open"),("Do you mean","ask_open"),("You might be","ask_close"),("Shall I close","ask_close"),("The volume","volume"),("There is nothing","undo"),("Undone","undo")) if a.startswith(b)),"close" if "closed" in a else "open" if "open" in a else "other:"+a)
+    if l=="Brief": return "brieftime" if a.startswith("Very well. I will offer") else "briefoff" if "not offer" in a else "brief"
+    if l in ("Set times","Reminders") and ("every" in a or "weekdays" in a or "set time" in a): return "ask_stop" if a.startswith(("Shall I stop","You have a few")) else "ask_set" if a.startswith("Shall I remind") else "setrep" if a.startswith("Very good") else "rep_list"
+    if l in ("Set times","Reminders") and "quiet" in a.lower() or "not speak up" in a: return "ask_quiet" if a.startswith("Shall") else "quiet"
     if l=="Memory": return next((n for b,n in (("Very good","set"),("I wrote","note"),("Shall I write","ask_note"),("Shall I remove","ask_forget"),("You told me","recall"),("I have","recall")) if a.startswith(b)),"other:"+a)
     if isinstance(a,MetBeeld):
         if a.plek is not None: return "show:"+s.beelden[a.plek].onderwerp
@@ -51,6 +55,10 @@ async def zet(st):
     with j.opslag.verbinding() as db: db.execute("DELETE FROM herinneringen")
     for n in j.geheugen.notities(): n.pad.unlink()
     j.bediening.mac=NepMac(); j.bediening.apps(); j.ongedaan._lijst.clear()
+    with j.opslag.verbinding() as db: db.execute("DELETE FROM vaste_tijden"); db.execute("DELETE FROM dagritme")
+    if st=="T":
+        if len(s.beelden)==0: j.vaste_tijden._voeg_toe({"tekst":"pack the parcels","tijd":"16:30","dagen":"0123456"})
+        return H("hello","Good evening.")
     if st=="A": return H("hello","Good evening.")
     if st=="M":
         for f in ("My supplier needs three weeks","Sam likes tea","Lisa handles the returns","My printer charges 12 euros per hoodie"): j.geheugen.bewaar(f)
@@ -67,6 +75,7 @@ from gewone_zinnen import G
 async def main():
     ok=n=0;ts=[];await eb("hi",{"x":"y"})
     for st,lijst in G:
+        if sys.argv[1:] and st not in sys.argv[1:]: continue
         for q,goed in lijst:
             b=await zet(st)+[{"role":"user","content":q}]; keuze[0]="direct"; t0=time.time()
             try: r=soort(await voer_uit(j.agenten,b,ai,s),b)

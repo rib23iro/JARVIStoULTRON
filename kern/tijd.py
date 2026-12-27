@@ -112,6 +112,19 @@ def _klok(m: re.Match) -> tuple[int, int, str | None, bool] | None:
     return uur % 24, minuut, ap, zeker
 
 
+def kloktijd(tekst: str) -> tuple[int, int, str | None, bool] | None:
+    """Alleen een kloktijd: 'eleven', '23:30', 'seven in the morning'. (uur, minuut, am/pm of None, zeker)"""
+    tekst = tekst.replace("\u2019", "'").strip()
+    for patroon in KLOK:
+        if (m := patroon.search(f"at {tekst}")) and (klok := _klok(m)):
+            uur, minuut, ap, zeker = klok
+            if not ap and not zeker and (d := DEEL.search(tekst)):
+                deel = DAGDEEL[(d["a"] or d["b"]).lower()]
+                ap = "a" if deel == OCHTEND or uur == 12 or "night" in d[0].lower() and uur < 6 else "p"
+            return uur, minuut, ap, zeker
+    return None
+
+
 def _op_dag(dag: datetime, uur: int, minuut: int) -> datetime:
     return datetime.combine(dag.date(), time(0)) + timedelta(hours=uur, minutes=minuut)
 

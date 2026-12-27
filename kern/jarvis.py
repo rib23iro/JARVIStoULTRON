@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from kern.aanbod import Aanbod
 from kern.instellingen import Instellingen
 from kern.ongedaan import Ongedaan
 from kern.scherm import Scherm
@@ -32,6 +33,8 @@ class Jarvis:
         self.agenten = {}        # onderdelen die iets doen: naam -> Agent (zie kern/agenten.py)
         self.scherm = Scherm()   # wat er te zien is en was (zie kern/scherm.py)
         self.ongedaan = Ongedaan()   # hoe je de laatste veranderingen terugdraait (zie kern/ongedaan.py)
+        self.aanbod = Aanbod()       # begon Ultron zelf te praten? Dan mag je kort "yes" zeggen (zie kern/aanbod.py)
+        self.brief_delen = {}        # onderdelen van de briefing: naam -> (volgorde, functie), zie modules/briefing.py
         self.leest_mee = []      # functies: vraag -> tekst die het gratis model erbij krijgt in een gewoon gesprek
         self.achtergrond = []    # async functies die blijven lopen zolang de server draait
         self.panelen = {}        # panelen voor het infoscherm: naam -> functie (zie kern/paneel.py)

@@ -24,6 +24,7 @@ def nep_mac(monkeypatch):
     import modules.mac
     from nep_mac import NepMac
     monkeypatch.setattr(modules.mac, "Mac", NepMac)
+    monkeypatch.setattr("kern.aanwezig.aanwezig", lambda binnen=60: True)
 
 
 @pytest.fixture

@@ -31,21 +31,23 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] Deel 1 van "een persoon met gereedschap" (2026-12-27): vervolgvragen, een eigen mening, 10 beurten geheugen, korte zin plus kaart
 - [x] Remember (2026-12-27): "Remember that my supplier needs three weeks", verbeteren, vergeten en terugvragen
 - [x] De Mac bedienen (2026-12-27): volume, apps openen en sluiten, "undo that". Nog niet geprobeerd vanuit de Dock-app met zijn eigen stem
+- [x] Briefing, vaste tijden en stille uren (2026-12-27), getest met een nagebootste klok en nagespeelde spraak
+- [ ] De eigenaar heeft de briefing op een echte ochtend gehoord en met zijn eigen stem "yes" gezegd
 - [ ] Afgesproken volgorde na vergelijking met Mark LVIII (github.com/FatihMakes, licentie niet-commercieel: ideeën ja, code overnemen nee):
-      morning brief met vaste momenten en stille uren, daarna search_brain. Shopify zodra de sleutels er zijn.
+      nu search_brain. Shopify zodra de sleutels er zijn; dan komen de verkoopcijfers ook in de briefing.
 - [ ] search_brain, plan akkoord (2026-12-27): map Documents, alleen Word, PDF, Excel, md, csv, pptx (ongeveer 320 van 1,3 miljoen bestanden, de rest is van
       spellen). Hij kiest eerst zelf per hoofdmap, alles staat uit; "never read the folder X", "private" in de naam en gevoelige namen overslaan;
       alleen lezen, tekstkopie in data/ buiten de back-ups, "forget my files" wist die; bedragen letterlijk met de bestandsnaam erbij.
 - [ ] Deel 2, elk eerst een eigen plan en akkoord: search_brain (eigen bestanden, altijd de bron noemen),
       Shopify, research_web (vertaald naar zijn eigen cijfers; gratis zoeken is nog uit te zoeken), read_inbox en agenda (alleen lezen),
-      brief_me en plan_day (hooguit vijf punten, op volgorde van wat geld oplevert). Nog te vragen: welke map, welke mail- en agenda-app.
+      plan_day (hooguit vijf punten, op volgorde van wat geld oplevert). Nog te vragen: welke map, welke mail- en agenda-app.
 - [ ] Shopify, plan akkoord (2026-12-26), nog niets gebouwd. Alleen lezen (read_orders, read_products, read_inventory), geen klantgegevens.
       Eigen app in het Dev Dashboard met client credentials; `SHOPIFY_SHOP`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` in `.env` (eigenaar vult in).
       Eerst testen of orders leesbaar zijn (op Basic onzeker), dan pas bouwen. Shopify geeft hooguit 60 dagen terug, daarom
       dagtotalen op de Mac bewaren. De eigenaar wil dat het lokale model de verkoopcijfers mag zien; rekenen doet de code.
 - [ ] Afgesproken volgorde, telkens eerst akkoord vragen: 4. Shopify (alleen lezen),
       5. marketing voor het kledingmerk, 6. Saxo Bank (alleen lezen, nooit handelen)
-- [ ] Later, nog NIET bouwen: planning/agenda, herhalende herinneringen, oproepen beantwoorden (voorbeeld van de eigenaar)
+- [ ] Later, nog NIET bouwen: planning/agenda, oproepen beantwoorden (voorbeeld van de eigenaar)
 
 Doel van de eigenaar: Ultron moet een assistent zijn die dingen dóét, geen gewone chatbot.
 Alles moet gratis en lokaal draaien. Stel geen betaalde diensten voor als er een gratis,
@@ -80,6 +82,9 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/infoscherm.py`, `systeem.py` | Infoscherm en computermeters, ook uit te zetten |
 | `modules/stem.py` | Luisteren en praten, ook uit te zetten. `stem_model.py` haalt het model op |
 | `modules/herinneringen.py`, `web/herinneringen.js` | De agent voor herinneringen, ook uit te zetten |
+| `modules/vaste_tijden.py` | Herhalende herinneringen, stille uren en "be quiet for two hours", ook uit te zetten |
+| `modules/briefing.py` | "Brief me", en het aanbod in de ochtend, ook uit te zetten |
+| `kern/aanbod.py`, `kern/aanwezig.py` | Een kort "yes" horen als hij zelf begon, en of je achter je Mac zit |
 | `modules/mac.py`, `kern/ongedaan.py` | De Mac bedienen, en de laatste 10 veranderingen terugdraaien; ook uit te zetten |
 | `modules/geheugen.py` | De agent die feiten onthoudt: één feit, één bestand in `data/memory/`, ook uit te zetten |
 | `modules/whoop.py` | De agent voor Whoop: herstel, slaap, inspanning. Alleen lezen, ook uit te zetten |
@@ -220,6 +225,19 @@ Wens van de eigenaar (2026-12-27): praten is de standaard, gereedschap alleen al
 - Het kleine model vergelijkt tijden niet betrouwbaar (gemeten): staat er een duur in de vraag en in de notitie, dan leest de code de notitie voor.
 - De dagelijkse back-up bewaart de notities in een zip; een verwijderde notitie staat daar dus nog hooguit `dagelijkse_backups` back-ups in.
 
+## Briefing, vaste tijden en stille uren
+
+- De code schrijft de briefing, nooit het AI-model. Een nieuw onderdeel (zoals Shopify): `jarvis.brief_delen["naam"] = (volgorde, async functie(nu))`,
+  die een `Deel(zin, regels, prive)` teruggeeft. `prive=True` (Whoop) komt niet in het gesprek en niet bij het model.
+- Zelf beginnen met praten mag alleen via `Stilte` (`jarvis.vaste_tijden.stilte`). In stille uren klinkt alleen een eenmalige herinnering die de eigenaar
+  zelf op die tijd zette. Bij "be quiet for ..." klinkt niets; wat er kwam, zegt hij daarna. Alles staat wel op het scherm.
+- Het aanbod: één keer per dag, tot 4 uur na de ingestelde tijd, alleen als de eigenaar er zit (laatste toets of muisbeweging onder de 60 seconden, scherm
+  niet vergrendeld) en niet midden in een gesprek. Geen antwoord: die dag niet meer.
+- Zijn vraag opent 10 seconden waarin een kort "yes" zonder naam telt. Alleen een duidelijk ja of nee, niet "okay" of "right": de eigenaar belt met vrienden.
+- Vaste tijden: elke dag of vaste weekdagen. Tot een uur te laat zegt hij het als de eigenaar er weer is, daarna staat het alleen op het scherm.
+- `[vaste_tijden]` en `[briefing]` zijn de beginwaarden; wat de eigenaar met zijn stem verandert staat in de tabel `dagritme` en gaat voor.
+- Getest wordt met een eigen klok (`Dag` in `tests/test_vaste_tijden.py`); zet daar geen echte wachttijden in.
+
 ## De Mac bedienen
 
 - `Mac` is het enige stuk dat de echte Mac aanraakt. Tests gebruiken altijd `tests/nep_mac.py` (vanzelf via `conftest.py`). Probeer sluiten nooit op
@@ -240,7 +258,7 @@ Wens van de eigenaar (2026-12-27): praten is de standaard, gereedschap alleen al
 - "Terug" en "opnieuw tonen" werken met de laatste 8 beelden, ook in een nieuw gesprek. Na afsluiten van Ultron is dat weg.
 - "Why do they erupt?" en "tell me more" gaan over het beeld dat open staat of net langskwam (`VERVOLG` en `MEER` in `uitleg.py`).
 - Verander je omschrijvingen of het model, meet dan opnieuw met echte zinnen: `.venv/bin/python tests/meet_gewone_taal.py` (Ollama moet aan staan,
-  ongeveer 3 minuten). Voeg zinnen toe die misgingen.
+  ongeveer 3 minuten; met groepsletters erachter alleen die groepen). Voeg zinnen toe die misgingen.
 
 ## De Mac-app
 

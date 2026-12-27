@@ -137,7 +137,7 @@ def test_gewoon_gesprek(client, vraag):
 
 
 def test_herhalen_kan_eerlijk_nog_niet(client):
-    assert "have not set anything" in zeg(client, "Remind me every day at five to drink water")
+    assert "have not set anything" in zeg(client, "Remind me every other day at five to drink water")
     assert gezet(client) == []
 
 
