@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from kern.instellingen import Instellingen
+from kern.ongedaan import Ongedaan
 from kern.scherm import Scherm
 
 log = logging.getLogger("jarvis")
@@ -30,6 +31,7 @@ class Jarvis:
         self.ai = {}             # AI-modules melden zich hier aan: naam -> object
         self.agenten = {}        # onderdelen die iets doen: naam -> Agent (zie kern/agenten.py)
         self.scherm = Scherm()   # wat er te zien is en was (zie kern/scherm.py)
+        self.ongedaan = Ongedaan()   # hoe je de laatste veranderingen terugdraait (zie kern/ongedaan.py)
         self.leest_mee = []      # functies: vraag -> tekst die het gratis model erbij krijgt in een gewoon gesprek
         self.achtergrond = []    # async functies die blijven lopen zolang de server draait
         self.panelen = {}        # panelen voor het infoscherm: naam -> functie (zie kern/paneel.py)

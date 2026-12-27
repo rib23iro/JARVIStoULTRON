@@ -30,6 +30,12 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [ ] De eigenaar heeft onderbreken met echte luidsprekers en microfoon geprobeerd
 - [x] Deel 1 van "een persoon met gereedschap" (2026-12-27): vervolgvragen, een eigen mening, 10 beurten geheugen, korte zin plus kaart
 - [x] Remember (2026-12-27): "Remember that my supplier needs three weeks", verbeteren, vergeten en terugvragen
+- [x] De Mac bedienen (2026-12-27): volume, apps openen en sluiten, "undo that". Nog niet geprobeerd vanuit de Dock-app met zijn eigen stem
+- [ ] Afgesproken volgorde na vergelijking met Mark LVIII (github.com/FatihMakes, licentie niet-commercieel: ideeën ja, code overnemen nee):
+      morning brief met vaste momenten en stille uren, daarna search_brain. Shopify zodra de sleutels er zijn.
+- [ ] search_brain, plan akkoord (2026-12-27): map Documents, alleen Word, PDF, Excel, md, csv, pptx (ongeveer 320 van 1,3 miljoen bestanden, de rest is van
+      spellen). Hij kiest eerst zelf per hoofdmap, alles staat uit; "never read the folder X", "private" in de naam en gevoelige namen overslaan;
+      alleen lezen, tekstkopie in data/ buiten de back-ups, "forget my files" wist die; bedragen letterlijk met de bestandsnaam erbij.
 - [ ] Deel 2, elk eerst een eigen plan en akkoord: search_brain (eigen bestanden, altijd de bron noemen),
       Shopify, research_web (vertaald naar zijn eigen cijfers; gratis zoeken is nog uit te zoeken), read_inbox en agenda (alleen lezen),
       brief_me en plan_day (hooguit vijf punten, op volgorde van wat geld oplevert). Nog te vragen: welke map, welke mail- en agenda-app.
@@ -74,6 +80,7 @@ herinnering mee. Vraag je om één antwoord in een andere taal, dan negeert het 
 | `modules/infoscherm.py`, `systeem.py` | Infoscherm en computermeters, ook uit te zetten |
 | `modules/stem.py` | Luisteren en praten, ook uit te zetten. `stem_model.py` haalt het model op |
 | `modules/herinneringen.py`, `web/herinneringen.js` | De agent voor herinneringen, ook uit te zetten |
+| `modules/mac.py`, `kern/ongedaan.py` | De Mac bedienen, en de laatste 10 veranderingen terugdraaien; ook uit te zetten |
 | `modules/geheugen.py` | De agent die feiten onthoudt: één feit, één bestand in `data/memory/`, ook uit te zetten |
 | `modules/whoop.py` | De agent voor Whoop: herstel, slaap, inspanning. Alleen lezen, ook uit te zetten |
 | `modules/uitleg.py`, `web/uitleg.js` | Uitleg met beeld op een eigen scherm, ook uit te zetten |
@@ -212,6 +219,15 @@ Wens van de eigenaar (2026-12-27): praten is de standaard, gereedschap alleen al
 - `jarvis.leest_mee`: bij een gewoon gesprek leest alleen het lokale model passende notities mee, nooit Claude.
 - Het kleine model vergelijkt tijden niet betrouwbaar (gemeten): staat er een duur in de vraag en in de notitie, dan leest de code de notitie voor.
 - De dagelijkse back-up bewaart de notities in een zip; een verwijderde notitie staat daar dus nog hooguit `dagelijkse_backups` back-ups in.
+
+## De Mac bedienen
+
+- `Mac` is het enige stuk dat de echte Mac aanraakt. Tests gebruiken altijd `tests/nep_mac.py` (vanzelf via `conftest.py`). Probeer sluiten nooit op
+  een echte app van de eigenaar; maak daarvoor zelf een app. In JavaScript voor macOS voert `x.terminate` al uit als je het alleen leest.
+- Een app wordt netjes gevraagd om te sluiten, nooit gedwongen. Daarna kijkt de code of het echt gebeurd is; zo niet, dan zegt hij dat.
+- Eerst vragen: apps waarin je kunt bellen (`BELLEN`, ook browsers), "close everything", en alles wat het AI-model raadde.
+  Nooit sluiten: Ultron, Finder en de app waarin hij draait. Bewust niet: afsluiten van de Mac, bestanden wissen, typen of klikken.
+- Iets dat je kunt terugdraaien: `jarvis.ongedaan.onthoud(functie)`. Samen gesloten apps gaan ook samen weer open.
 
 ## Gewone taal
 

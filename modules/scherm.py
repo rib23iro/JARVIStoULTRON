@@ -183,6 +183,7 @@ def start(jarvis) -> None:
             Functie("pause_visual", "freeze the moving visual on the screen", lambda v: Bedien("Paused.", doe="pauze"), beeld_open),
             Functie("repeat_answer", "the user did not hear or catch the last answer and wants to hear it once more",
                     lambda v: herhaal(v.berichten) if NOG_EENS.search(v.vraag) else None, lambda b: len(b) > 1),
-            Functie("goodbye", "the user says goodbye, is leaving right now, or needs nothing more from you", lambda v: afscheid()),
+            Functie("goodbye", "the user says goodbye, is leaving right now, or needs nothing more from you", 
+                    lambda v: None if re.search(r"\b(?:shop|store|business|deal|clos(?:e|ed|ing))\b", v.vraag, re.I) else afscheid()),
         ],
     )

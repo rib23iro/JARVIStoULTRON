@@ -11,6 +11,7 @@ P=Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(P)); sys.path.insert(0,str(P/"tests"))
 from datetime import datetime,timedelta
 from kern.jarvis import bouw
+import modules.mac; from nep_mac import NepMac; modules.mac.Mac=NepMac   # nooit de echte Mac
 from kern.agenten import voer_uit,MetBeeld,Bedien
 t=Path(tempfile.mkdtemp()); shutil.copytree(P/"tests/proefconfig",t/"config")
 j=bouw(t); s=j.scherm; ai=j.ai["ai_lokaal"]; h=j.herinneringen
@@ -29,6 +30,7 @@ def soort(uit,ber):
     if uit is None: return "chat"
     l,a=uit
     if isinstance(a,Bedien): return a.scherm["doe"]
+    if l=="Mac": return next((n for b,n in (("Shall I open","ask_open"),("Do you mean","ask_open"),("You might be","ask_close"),("Shall I close","ask_close"),("The volume","volume"),("There is nothing","undo"),("Undone","undo")) if a.startswith(b)),"close" if "closed" in a else "open" if "open" in a else "other:"+a)
     if l=="Memory": return next((n for b,n in (("Very good","set"),("I wrote","note"),("Shall I write","ask_note"),("Shall I remove","ask_forget"),("You told me","recall"),("I have","recall")) if a.startswith(b)),"other:"+a)
     if isinstance(a,MetBeeld):
         if a.plek is not None: return "show:"+s.beelden[a.plek].onderwerp
@@ -48,6 +50,8 @@ async def zet(st):
     s.beelden,s.plek,s.staat=[],-1,"info"
     with j.opslag.verbinding() as db: db.execute("DELETE FROM herinneringen")
     for n in j.geheugen.notities(): n.pad.unlink()
+    j.bediening.mac=NepMac(); j.bediening.apps(); j.ongedaan._lijst.clear()
+    if st=="A": return H("hello","Good evening.")
     if st=="M":
         for f in ("My supplier needs three weeks","Sam likes tea","Lisa handles the returns","My printer charges 12 euros per hoodie"): j.geheugen.bewaar(f)
         return H("hello","Good evening.")

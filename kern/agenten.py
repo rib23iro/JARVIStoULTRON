@@ -28,6 +28,7 @@ WAT_KUN_JE = re.compile(
 _DOEN = (r"(?:set|add(?:ed)?|schedul(?:e|ed)|cancel(?:l?ed)?|sen[dt]|book(?:ed)?|order(?:ed)?|sav(?:e|ed)|updated?|"
          r"delet(?:e|ed)|remov(?:e|ed)|creat(?:e|ed) (?:a|an|your)|not(?:e|ed) (?:that|it|this) down|"
          r"(?:remind|alert|notify|wake|call|text|email) (?:you|him|her|them)(?! of| that| how| why)|"
+         r"(?:open|clos|launch|mut)(?:e|ed)?\b(?! to\b)|(?:turn|rais|lower)(?:e|ed)? (?:it|that|the volume|up|down)|undone|"
          r"remember(?:ed)? (?:that|it|this|your)|ma(?:ke|de) a note)\b")
 BEWERING = re.compile(
     r"\bI(?:['’]ve| have|['’]ll| will| shall|['’]m| am going to| just)(?: (?:now|just|already|also|gladly|certainly|"

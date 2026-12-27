@@ -8,6 +8,7 @@ import pytest
 
 PROJECT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT))
+sys.path.insert(0, str(PROJECT / "tests"))
 
 
 @pytest.fixture
@@ -15,6 +16,14 @@ def basismap(tmp_path):
     # Vaste proefinstellingen, zodat je config/ vrij kunt aanpassen zonder tests te breken.
     shutil.copytree(PROJECT / "tests" / "proefconfig", tmp_path / "config")
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def nep_mac(monkeypatch):
+    """Geen enkele test mag aan de echte Mac komen: niets openen, sluiten of harder zetten."""
+    import modules.mac
+    from nep_mac import NepMac
+    monkeypatch.setattr(modules.mac, "Mac", NepMac)
 
 
 @pytest.fixture

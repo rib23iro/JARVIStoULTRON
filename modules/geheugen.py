@@ -12,6 +12,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from kern.agenten import JA, NEE, Agent, Functie, Kaart, Verzoek
+from kern.ongedaan import Ongedaan
 from kern.tijd import GETAL, vind_tijd
 from modules.herinneringen import KLOK, MOET, jouw
 
@@ -107,6 +108,7 @@ class Geheugen:
     def __init__(self, map_: Path, klok=datetime.now, weg=naar_prullenbak):
         self.map, self.klok, self._weg = Path(map_), klok, weg
         self._vraag: tuple[str, object] = ("", None)   # zijn laatste vraag, en wat er met je antwoord gebeurt
+        self.ongedaan = Ongedaan()
         self._net: tuple[str, Path | None] = ("", None)  # de notitie die hij net schreef, om te verbeteren
         self._gewist: list[set[str]] = []                # woorden van wat hij net vergat: niet alsnog uit de chat opdiepen
         self.herinnering = lambda zin: None             # ingevuld als de agent voor herinneringen aan staat
@@ -160,7 +162,16 @@ class Geheugen:
         if zelfde := next((n for n in self.notities() if n.tekst.lower() == feit.lower()), None):
             return f"I already have that, from {dagnaam(zelfde.dag)}."
         nu = self.klok()
-        return self._klaar("I wrote", feit, self._schrijf(feit, nu.date(), f"{nu:%H:%M:%S}"), nu.date())
+        pad = self._schrijf(feit, nu.date(), f"{nu:%H:%M:%S}")
+
+        def terug():
+            if not pad.exists():
+                return "That note is no longer there."
+            self._weg(pad)
+            self._gewist.append(stam(feit))
+            return "Undone. The note is in the Trash of your Mac."
+        self.ongedaan.onthoud(terug)
+        return self._klaar("I wrote", feit, pad, nu.date())
 
     def _klaar(self, begin: str, feit: str, pad: Path, dag: date) -> Kaart:
         zin = f"{begin}: {feit}"
@@ -223,6 +234,15 @@ class Geheugen:
         pad = self._schrijf(feit, n.dag, n.tijd, behalve=n.pad)
         if pad != n.pad:
             n.pad.unlink()     # dezelfde notitie onder een nieuwe naam
+
+        def terug():
+            if not pad.exists():
+                return "That note is no longer there."
+            oud = self._schrijf(n.tekst, n.dag, n.tijd, behalve=pad)
+            if oud != pad:
+                pad.unlink()
+            return f"Undone. The note says this again: {n.tekst}"
+        self.ongedaan.onthoud(terug)
         return self._klaar("Corrected. It now says", feit, pad, n.dag)
 
     # ---------- Zoeken ----------
@@ -308,6 +328,14 @@ class Geheugen:
                         self._weg(n.pad)
                         self._gewist.append(stam(n.tekst))
                 self._net = ("", None)
+
+                def terug():
+                    for n in weg:
+                        self._schrijf(n.tekst, n.dag, n.tijd)
+                        if stam(n.tekst) in self._gewist:
+                            self._gewist.remove(stam(n.tekst))
+                    return "Undone. " + ("The note is back." if len(weg) == 1 else f"All {len(weg)} notes are back.")
+                self.ongedaan.onthoud(terug)
                 return "Done. It is in the Trash of your Mac." if len(weg) == 1 else f"Done. All {len(weg)} notes are in the Trash of your Mac."
             return antwoord
 
@@ -354,7 +382,7 @@ class Geheugen:
                 return self.bewaar(nieuw) if nieuw else self._vraag_eerst(WAT_DAN, lambda z: self.bewaar(z) if is_zin(z) else None)
         net, pad = self._net
         if pad and net == vorige and not ONTHOUD.match(vraag):
-            if re.match(_BELEEFD + r"(?:(?:no|sorry)\W+)*(?:forget|delete|remove|undo|erase|scrap|take back) (?:it|that|this)(?: note| again)?\W*$", vraag, re.I):
+            if re.match(_BELEEFD + r"(?:(?:no|sorry)\W+)*(?:forget|delete|remove|erase|scrap) (?:it|that|this)(?: note| again)?\W*$", vraag, re.I):
                 n = [n for n in self.notities() if n.pad == pad]
                 return self._weg_vragen(n) if n else None
             m = CORRECTIE.match(vraag)
@@ -437,6 +465,7 @@ def vervang(feit: str, nieuw: str) -> str | None:
 
 def start(jarvis) -> None:
     g = jarvis.geheugen = Geheugen(jarvis.instellingen.datamap / MAP)
+    g.ongedaan = jarvis.ongedaan
     if h := getattr(jarvis, "herinneringen", None):
         g.herinnering = h.zet
     jarvis.leest_mee.append(g.voor_model)

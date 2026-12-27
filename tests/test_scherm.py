@@ -185,3 +185,8 @@ def test_een_kaart_is_geen_scherm_om_naar_terug_te_gaan(twee):
 
 def test_bel_mijn_vader_is_geen_beeld(twee):
     assert twee("call my dad", "info", begrepen="show_earlier_visual")["tekst"] == "Good evening."
+
+
+def test_winkel_sluiten_is_geen_afscheid(praat):
+    assert "scherm" not in praat("I'm closing the shop early", begrepen="goodbye")
+    assert praat("I'm done for today", begrepen="goodbye")["scherm"]

@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 
 from kern.agenten import JA, NEE, Agent, Functie, Kaart, Verzoek
 from kern.paneel import GOED, LET_OP, UIT, paneel, regel
+from kern.ongedaan import Ongedaan
 from kern.tijd import GETAL, vind_tijd
 
 log = logging.getLogger("jarvis")
@@ -86,6 +87,7 @@ def wanneer(moment: datetime, nu: datetime) -> str:
 
 class Herinneringen:
     def __init__(self, opslag, klok=datetime.now):
+        self.ongedaan = Ongedaan()
         self.opslag, self.klok = opslag, klok
         self._voorstel = ("", None)  # zijn laatste "Shall I ...?" en wat er bij "yes" gebeurt
         self._kern: dict[str, str] = {}  # een omslachtige zin -> dezelfde vraag als gewone opdracht
@@ -107,6 +109,19 @@ class Herinneringen:
                        (self.klok().isoformat(), nr))
 
     def _verwijder(self, rijen: list[dict]) -> None:
+        self._wis(rijen)
+
+        def terug():
+            nog = [r for r in rijen if datetime.fromisoformat(r["moment"]) > self.klok()]
+            if not nog:
+                return "That time has already passed, so I cannot bring it back."
+            with self.opslag.verbinding() as db:
+                db.executemany("INSERT INTO herinneringen (tekst, moment, gemaakt) VALUES (?, ?, ?)",
+                               [(r["tekst"], r["moment"], self.klok().isoformat()) for r in nog])
+            return "Undone. " + ("Your reminder is back." if len(nog) == 1 else f"Your {len(nog)} reminders are back.")
+        self.ongedaan.onthoud(terug)
+
+    def _wis(self, rijen: list[dict]) -> None:
         with self.opslag.verbinding() as db:
             db.executemany("DELETE FROM herinneringen WHERE id = ?", [(r["id"],) for r in rijen])
 
@@ -245,8 +260,15 @@ class Herinneringen:
         if moment <= nu:
             return f"That time has already passed, so I have not set anything. {WANNEER}"
         with self.opslag.verbinding() as db:
-            db.execute("INSERT INTO herinneringen (tekst, moment, gemaakt) VALUES (?, ?, ?)",
-                       (tekst, moment.isoformat(), nu.isoformat()))
+            nr = db.execute("INSERT INTO herinneringen (tekst, moment, gemaakt) VALUES (?, ?, ?)",
+                            (tekst, moment.isoformat(), nu.isoformat())).lastrowid
+
+        def terug():
+            if all(r["id"] != nr for r in self.komend()):
+                return "That reminder is no longer there."
+            self._wis([{"id": nr}])
+            return f"Undone. I will not remind you: {jouw(tekst)}."
+        self.ongedaan.onthoud(terug)
         return f"Very good. I will remind you {wanneer(moment, nu)}: {jouw(tekst)}."
 
     def annuleer(self, vraag: str) -> str:
@@ -325,6 +347,7 @@ def start(jarvis) -> None:
     hardop = inst.aan("herinneringen", "hardop")
     jarvis.opslag.structuur("herinneringen", STRUCTUUR)
     h = jarvis.herinneringen = Herinneringen(jarvis.opslag)
+    h.ongedaan = jarvis.ongedaan
 
     jarvis.agenten["herinneringen"] = Agent(
         label="Reminders",

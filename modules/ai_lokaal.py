@@ -12,7 +12,7 @@ from kern.ai import AFGEKAPT, AIFout
 # vragen ("is 60 euros too expensive?") ging het daardoor zomaar weigeren.
 TAAK = re.compile(
     r"^\W*(?:(?:hey|ok|okay|so|and|now|please|ultron|can you|could you|would you|will you|i want you to|go ahead and)\W+)*"
-    r"(?:set|add|send|e-?mail|mail|order|buy|book|call|phone|text|message|post|upload|turn|switch|play|open|delete|save|note|schedule|plan|pay|"
+    r"(?:set|add|send|e-?mail|mail|order|buy|book|call|phone|text|message|post|upload|turn|switch|play|open|close|quit|launch|mute|undo|delete|save|note|schedule|plan|pay|"
     r"transfer|print|cancel|refund|publish|reserve|put|remind|start|lock|unlock)\b", re.I)
 
 
