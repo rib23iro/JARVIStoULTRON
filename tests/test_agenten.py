@@ -89,7 +89,7 @@ def test_model_weet_wat_er_kan():
 @pytest.mark.parametrize("tekst", [
     "I've added milk to your shopping list.", "I shall set a reminder for you at 18:00.",
     "Certainly. I will remind you at five.", "Your alarm has been set.", "I have just sent the email.",
-    "I\u2019ll wake you at 7.",
+    "I\u2019ll wake you at 7.", "Milk is added to your shopping list.",
 ])
 def test_valse_bewering_wordt_rechtgezet(tekst):
     assert "not actually done" in rechtzetting(tekst)
@@ -106,5 +106,5 @@ def test_eerlijk_antwoord_blijft_zoals_het_is(tekst):
 
 def test_wat_kun_je():
     label, antwoord = vraag("What can you do for me?", agent(), Kiezer(None))
-    assert label == "Ultron" and "Tea" in antwoord
+    assert label == "Ultron" and "Tea" not in antwoord and antwoord.beeld["stappen"] == [{"kop": "Thee", "tekst": "Tea"}]
     assert vraag("What can you do with old tea bags?", agent(), Kiezer(None)) is None

@@ -118,3 +118,29 @@ def test_geschiedenis_past_en_begint_met_gebruiker():
     assert kies_geschiedenis([b[0], b[2]], 100)[0]["content"] == "a" * 10 + "\n\n" + "c" * 10
     with pytest.raises(AIFout, match="too long"):
         kies_geschiedenis(b, 5)
+
+
+def test_een_nieuw_gesprek_weet_het_vorige_nog(maak_client):
+    client = maak_client()
+    gezien = []
+
+    async def antwoord(systeem, berichten):
+        gezien[:] = [b["content"] for b in berichten]
+        yield f"Answer {len(gezien)}."
+    client.jarvis.ai["ai_lokaal"].antwoord = antwoord
+
+    def zeg(tekst, gesprek=None, gesproken=True):
+        r = client.post("/api/berichten", json={"ai": "ai_lokaal", "tekst": tekst, "gesprek_id": gesprek, "gesproken": gesproken})
+        return json.loads(r.text.splitlines()[0])["gesprek"]["id"]
+
+    eerste = zeg("My cat is called Tom")
+    zeg("What is my cat called?")
+    assert gezien == ["My cat is called Tom", "Answer 1.", "What is my cat called?"]
+    zeg("typed question", gesproken=False)      # een nieuw getypt gesprek begint leeg
+    assert gezien == ["typed question"]
+    client.delete(f"/api/gesprekken/{eerste}")   # gewist is ook hier vergeten
+    zeg("And now?")
+    assert "My cat is called Tom" not in gezien
+    for n in range(15):
+        zeg(f"line {n}")
+    assert len(gezien) <= 21 and gezien[-1] == "line 14"

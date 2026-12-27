@@ -5,7 +5,7 @@ import httpx2
 import pytest
 
 from kern.ai import AIFout
-from modules.ai_lokaal import LokaalModel
+from modules.ai_lokaal import TAAK, LokaalModel
 
 VRAAG = [{"role": "user", "content": "Hi"}]
 
@@ -68,3 +68,11 @@ def test_begrijpen():
         assert kiest(niets) is None
     assert kiest('{"action": "make_tea", "abo', met_over=()) == ("make_tea", "")   # het onderwerp was niet nodig
     assert kiest("{}", 500) is None
+
+
+@pytest.mark.parametrize("zin, taak", [
+    ("email my supplier", True), ("Can you turn off the lights?", True), ("add milk to my list", True),
+    ("is my hoodie too expensive at 60 euros?", False), ("Do you prefer Instagram or TikTok?", False), ("why?", False),
+    ("should I order more hoodies?", False), ("what do you think?", False)])
+def test_alleen_bij_een_opdracht_zegt_hij_dat_hij_het_niet_kan(zin, taak):
+    assert bool(TAAK.match(zin)) is taak

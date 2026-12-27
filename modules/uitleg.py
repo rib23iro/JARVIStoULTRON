@@ -88,6 +88,7 @@ def _feiten(*paren):
 
 EIGEN_ONDERWERPEN = {
     "aarde": {
+        "gesproken": "The Sun's gravity pulls the Earth in, but we race sideways so fast that we keep missing it. One lap is a year.",
         "titel": "Earth around the Sun",
         "onder": "Orbit simulation, not to scale",
         "stappen": _stappen(
@@ -107,6 +108,7 @@ EIGEN_ONDERWERPEN = {
         ),
     },
     "beurs": {
+        "gesproken": "Think of it as a market for small pieces of companies. What a piece costs depends on how many people want it.",
         "titel": "The stock market",
         "onder": "How a share changes hands",
         "stappen": _stappen(
@@ -125,6 +127,17 @@ EIGEN_ONDERWERPEN = {
         ),
     },
 }
+
+
+def eigen_beeld(scene: str) -> MetBeeld:
+    eigen = dict(EIGEN_ONDERWERPEN[scene])
+    return MetBeeld(eigen.pop("gesproken"), {"scene": scene, **eigen}, onderwerp={"aarde": "Earth's orbit", "beurs": "stock market"}[scene])
+
+
+def verdeel(delen: list[str]) -> tuple[list[str], list[str]]:
+    """Eén of twee zinnen om te zeggen; de rest komt op het scherm. Nooit dezelfde zin in allebei."""
+    n = 2 if len(delen) > 3 and len(delen[0]) + len(delen[1]) < 220 else 1
+    return delen[:n], delen[n:]
 
 
 def zinnen(tekst: str) -> list[str]:
@@ -252,9 +265,7 @@ class Uitleg:
             gevonden = herken.search(gezocht) or herken.search(vraag)
             # 'how did the stock market crash in 1929' vraagt iets anders dan de animatie vertelt
             if gevonden and (scene != "beurs" or not stammen(BEURS.sub("", gezocht)) - {"stock", "share"}):
-                eigen = EIGEN_ONDERWERPEN[scene]
-                return MetBeeld(" ".join(s["tekst"] for s in eigen["stappen"]), {"scene": scene, **eigen},
-                                onderwerp={"aarde": "Earth's orbit", "beurs": "stock market"}[scene])
+                return eigen_beeld(scene)
         return None
 
     def _zoekbaar(self, gezocht) -> bool:
@@ -338,14 +349,11 @@ class Uitleg:
         return self._toon(pagina, delen, onder, plaatje, vooraf, over)
 
     def _toon(self, pagina, delen, onder, plaatje, vooraf="", over="", vervangt=False):
-        titel, stappen, gesproken = pagina["title"], [], 0
-        for zin in delen[:6]:
-            stappen.append({"kop": _kop(zin), "tekst": zin})
-        for stap in stappen:  # voorlezen: een paar zinnen, de rest staat op het scherm
-            if gesproken and gesproken + len(stap["tekst"]) > 600:
-                break
-            gesproken += len(stap["tekst"])
-            stap["voorlezen"] = True
+        titel = pagina["title"]
+        zeg, rest = verdeel(delen)
+        if not rest:   # alles is al gezegd: dan het begin van het artikel op het scherm
+            rest = [z for z in zinnen(pagina.get("extract", "")) if z not in zeg][:4] or [pagina.get("description") or f"More about {titel} is in the article."]
+        stappen = [{"kop": _kop(zin), "tekst": zin} for zin in rest[:6]]
         feiten = [("Article", titel), ("Source", "Wikipedia, in English")]
         if omschrijving := pagina.get("description"):
             feiten.insert(1, ("In short", omschrijving))
@@ -356,7 +364,7 @@ class Uitleg:
         }
         if onder == SAMENVATTING:
             beeld["feiten"] += _feiten(("Good to know", "A summary can contain mistakes. The article is the source."))
-        return MetBeeld(vooraf + " ".join(s["tekst"] for s in stappen if s.get("voorlezen")), beeld, onderwerp=over or titel, vervangt=vervangt)
+        return MetBeeld(vooraf + " ".join(zeg), beeld, onderwerp=over or titel, vervangt=vervangt)
 
     async def _beantwoord(self, http, vraag, gezocht, pagina, bekend):
         """(artikel, zinnen) met een antwoord op precies deze vraag, of None."""

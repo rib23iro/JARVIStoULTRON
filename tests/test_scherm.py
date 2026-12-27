@@ -166,3 +166,18 @@ def test_vervolgvraag_is_hetzelfde_scherm():
     for tekst, over in (("a", "Rome"), ("b", "Volcano"), ("c", "Volcano")):
         s.onthoud(MetBeeld(tekst, {"titel": over, "scene": "wiki", "stappen": []}, onderwerp=over))
     assert [b.antwoord for b in s.beelden] == ["a", "c"]
+
+
+def test_nog_eens_alleen_als_je_dat_vraagt(praat):
+    praat("Give me two names")
+    assert "houd_beeld" not in praat("What about the second one?", begrepen="repeat_answer")
+    assert praat("I didn't catch that", begrepen="repeat_answer")["houd_beeld"]
+
+
+def test_een_kaart_is_geen_scherm_om_naar_terug_te_gaan(twee):
+    uit = twee("What can you do?", "info")
+    assert uit["beeld"]["scene"] == "kaart" and len(uit["beeld"]["stappen"]) > 4
+    assert len(twee.client.jarvis.scherm.beelden) == 2
+    assert twee("next step", "kaart")["tekst"] == "Good evening."
+    assert twee("close it", "kaart")["scherm"] == {"doe": "dicht"}
+    assert twee("go back", "kaart")["scherm"] == {"doe": "info"}

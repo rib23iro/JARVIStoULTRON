@@ -8,7 +8,7 @@ import pytest
 
 from kern.agenten import MetBeeld, Verzoek
 from kern.scherm import Scherm
-from modules.uitleg import EIGEN_ONDERWERPEN, Uitleg, onderwerp, titels
+from modules.uitleg import EIGEN_ONDERWERPEN, Uitleg, onderwerp, titels, zinnen
 
 
 class NepWiki:
@@ -43,6 +43,13 @@ class NepWiki:
         }]}})
 
 
+def kort_en_anders(antwoord):
+    """De afspraak: hooguit twee zinnen om te zeggen, en die staan niet ook nog op de kaart."""
+    assert len(zinnen(antwoord)) <= 2 and len(antwoord) < 260 and antwoord.beeld["stappen"]
+    for stap in antwoord.beeld["stappen"]:
+        assert stap["tekst"] not in antwoord and antwoord not in stap["tekst"]
+
+
 def vraag(uitleg, tekst):
     return asyncio.run(uitleg.direct([{"role": "user", "content": tekst}]))
 
@@ -69,8 +76,8 @@ def test_eigen_animatie_zonder_internet(tekst, scene):
     nep = NepWiki()
     antwoord = vraag(Uitleg(transport=nep.transport), tekst)
     assert antwoord.beeld["scene"] == scene
-    assert antwoord == " ".join(s["tekst"] for s in EIGEN_ONDERWERPEN[scene]["stappen"])
-    assert len(antwoord) < 2000  # zoveel kan de stem in één keer
+    kort_en_anders(antwoord)
+    assert antwoord == EIGEN_ONDERWERPEN[scene]["gesproken"] and "gesproken" not in antwoord.beeld
     assert not nep.gevraagd
 
 
@@ -101,10 +108,11 @@ def test_leeg_zoekantwoord_nog_een_keer():
 def test_wikipedia():
     nep = NepWiki()
     antwoord = vraag(Uitleg(transport=nep.transport), "Tell me about volcanoes")
-    assert antwoord == "A volcano is a vent in the crust. Lava can escape through it. Ash can too."
+    kort_en_anders(antwoord)
+    assert antwoord == "A volcano is a vent in the crust."
     assert antwoord.beeld["titel"] == "Volcano"
     assert antwoord.beeld["plaatje"] == "/api/uitleg/plaatje/1"
-    assert len(antwoord.beeld["stappen"]) == 3
+    assert [s["tekst"] for s in antwoord.beeld["stappen"]] == ["Lava can escape through it.", "Ash can too."]
 
 
 @pytest.mark.parametrize("tekst", [
@@ -203,7 +211,8 @@ ROME = "explain to me how the Roman Empire found food."
 def test_beantwoordt_precies_de_vraag():
     nep, ai = NepRome(), NepAI("Here is the answer:\n\n1. Grain came by ship. Farms grew vegetables. And then it was cut o")
     antwoord = vraag(Uitleg(transport=nep.transport, ai=lambda: ai), ROME)
-    assert antwoord == "Grain came by ship. Farms grew vegetables."
+    kort_en_anders(antwoord)
+    assert antwoord == "Grain came by ship." and antwoord.beeld["stappen"][0]["tekst"] == "Farms grew vegetables."
     assert antwoord.beeld["titel"] == "Food in ancient Rome" and "Summary" in antwoord.beeld["onder"]
     assert "imported grain" in ai.gelezen and "Food book" not in ai.gelezen
 
@@ -217,7 +226,7 @@ def test_niet_gevonden_zegt_hij_eerlijk(ai):
 def test_algemene_vraag_gebruikt_het_model_niet():
     ai = NepAI("Should not be used.")
     antwoord = vraag(Uitleg(transport=NepRome().transport, ai=lambda: ai), "what can you tell me about the Roman Empire?")
-    assert antwoord == "Roman Empire is a topic. It is old." and not ai.gelezen
+    assert antwoord == "Roman Empire is a topic." and not ai.gelezen
 
 
 @pytest.mark.parametrize("tekst", ["How is the weather today?", "Why are you called Ultron?"])
@@ -284,3 +293,8 @@ def test_zoeken_mislukt_maar_het_artikel_is_er():
             return httpx2.Response(403) if "gsrsearch" in verzoek.url.params else super()._antwoord(verzoek)
     antwoord = vraag(Uitleg(transport=ZonderZoeken().transport, ai=lambda: NepAI("It ruled for centuries.")), "How did the Roman Empire have many emperors?")
     assert antwoord == "It ruled for centuries."
+
+
+def test_een_antwoord_van_een_zin_houdt_toch_een_kaart():
+    antwoord = vraag(Uitleg(transport=NepRome().transport, ai=lambda: NepAI("Grain came by ship.")), ROME)
+    kort_en_anders(antwoord)

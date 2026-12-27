@@ -28,6 +28,10 @@ gaan gegevens en login niet verloren. Verander die niet zomaar. Alles wat de eig
 - [x] Gewone taal: hij begrijpt zinnen in eigen woorden, bedient het scherm en vraagt door bij twijfel
 - [ ] De eigenaar heeft gewone taal met zijn eigen stem geprobeerd (tot nu toe getypt en met nagespeelde spraak)
 - [ ] De eigenaar heeft onderbreken met echte luidsprekers en microfoon geprobeerd
+- [x] Deel 1 van "een persoon met gereedschap" (2026-12-27): vervolgvragen, een eigen mening, 10 beurten geheugen, korte zin plus kaart
+- [ ] Deel 2, elk eerst een eigen plan en akkoord: remember (een feit, een bestand met datum), search_brain (eigen bestanden, altijd de bron noemen),
+      Shopify, research_web (vertaald naar zijn eigen cijfers; gratis zoeken is nog uit te zoeken), read_inbox en agenda (alleen lezen),
+      brief_me en plan_day (hooguit vijf punten, op volgorde van wat geld oplevert). Nog te vragen: welke map, welke mail- en agenda-app.
 - [ ] Shopify, plan akkoord (2026-12-26), nog niets gebouwd. Alleen lezen (read_orders, read_products, read_inventory), geen klantgegevens.
       Eigen app in het Dev Dashboard met client credentials; `SHOPIFY_SHOP`, `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` in `.env` (eigenaar vult in).
       Eerst testen of orders leesbaar zijn (op Basic onzeker), dan pas bouwen. Shopify geeft hooguit 60 dagen terug, daarom
@@ -185,6 +189,16 @@ Een optionele module die niet kan starten, wordt overgeslagen en op de pagina ge
   beweging: in `DOET` en in `bereken()`. Elke plek is een functie van de tijd; bewaar niets tussen twee beelden.
 - Aanpassen ("bigger", "blue", "add a moon", "slower") werkt alleen op de laatste scène, die alleen in het geheugen staat.
 - Na "shorter" blijft het beeld staan (`HoudBeeld`); een andere vraag zonder beeld sluit het.
+
+## Een persoon met gereedschap
+
+Wens van de eigenaar (2026-12-27): praten is de standaard, gereedschap alleen als het antwoord dat echt nodig heeft.
+- Elke agent geeft twee dingen: een zin of twee om te zeggen, en een kaart met de details. Nooit dezelfde tekst in allebei.
+  `Kaart` (cijfers, lijsten) wordt niet onthouden; `MetBeeld` wel. Bij één herinnering en bij instellen is de tegel op het infoscherm de kaart.
+- `eerder()` in `gesprekken.py` geeft een nieuw gesproken gesprek de laatste 10 beurten mee sinds Ultron draait. Een nieuw getypt gesprek begint leeg.
+  Van Whoop-antwoorden staat daar alleen `NIET_BEWAARD`.
+- `herinnering` in `ai_lokaal.py` weegt zwaar bij dit kleine model. "Je kunt niets uitvoeren" staat er alleen bij opdrachten (`TAAK`); stond het er altijd,
+  dan weigerde hij gewone vragen ("is 60 euro te duur?"). Test na elke wijziging met echte gesprekken.
 
 ## Gewone taal
 

@@ -362,7 +362,7 @@ async function vraag(tekst, opnieuw = false, gesproken = false) {
   onderaan(true);
   try {
     const r = await api("/api/berichten", { methode: "POST", stroom: true, data: { ai, tekst, gesprek_id: gesprekId, opnieuw, gesproken,
-      scherm: Uitleg.open() ? "beeld" : location.hash === "#info" ? "info" : "start", stap: Uitleg.stap() } });
+      scherm: Uitleg.open() || (location.hash === "#info" ? "info" : "start"), stap: Uitleg.stap() } });
     const lezer = r.body.getReader();
     const vertaler = new TextDecoder();
     let rest = "";

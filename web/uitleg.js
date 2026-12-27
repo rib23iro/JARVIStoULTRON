@@ -59,6 +59,7 @@ const Uitleg = (() => {
     plaatje.alt = beeld.plaatje ? `Picture of ${beeld.titel}` : "";
     if (beeld.plaatje) plaatje.src = beeld.plaatje; else plaatje.removeAttribute("src");
     vak("uitleg-podium").classList.toggle("met-plaatje", Boolean(beeld.plaatje));
+    vak("uitleg").classList.toggle("kaart", beeld.scene === "kaart");  // een kaart toont alle regels tegelijk
     vak("uitleg").hidden = false;
     kies(0);
     if (!loop) loop = requestAnimationFrame(stap);
@@ -274,7 +275,7 @@ const Uitleg = (() => {
   }
 
   const simulatie = (t) => Simulatie.teken({ c, b, h, t, licht, rood, grijs, beeld, nu });
-  const SCENES = { aarde, beurs, wiki, simulatie };
+  const SCENES = { aarde, beurs, wiki, kaart: wiki, simulatie };
 
   function stap(moment) {
     loop = beeld ? requestAnimationFrame(stap) : 0;
@@ -298,7 +299,7 @@ const Uitleg = (() => {
       doek.height = Math.round(h * schaal);
     }
     m = Math.min(b, h * 1.4);
-    if (beeld.scene === "wiki") m = Math.min(b, h);
+    if (beeld.scene === "wiki" || beeld.scene === "kaart") m = Math.min(b, h);
     c = doek.getContext("2d");
     licht = stijl.getPropertyValue("--licht").trim();
     c.setTransform(schaal, 0, 0, schaal, 0, 0);
@@ -314,7 +315,7 @@ const Uitleg = (() => {
 
   return {
     toon, kort, dicht, zegt,
-    open: () => Boolean(beeld),
+    open: () => (beeld ? (beeld.scene === "kaart" ? "kaart" : "beeld") : ""),
     stap: () => nu,
     naar: (n) => { zetPauze(false); kies(n); gesproken = performance.now(); },
     pauze: zetPauze,

@@ -24,7 +24,7 @@ class Scherm:
     def __init__(self):
         self.beelden: list[Beeld] = []
         self.plek = -1             # welk beeld het laatst op het scherm stond
-        self.staat = ""            # "start", "info", "beeld", of "" als de pagina het niet zei
+        self.staat = ""            # "start", "info", "beeld", "kaart" (cijfers of een lijst), of "" als de pagina het niet zei
         self.stap = 0
         self.zoek_terug = lambda vraag: None  # ingevuld door modules/scherm.py
 
@@ -37,7 +37,10 @@ class Scherm:
         return self.beelden[self.plek] if self.beelden else None
 
     def onthoud(self, antwoord) -> None:
-        """Na elk antwoord met beeld (MetBeeld)."""
+        """Na elk antwoord met beeld (MetBeeld). Een Kaart wordt met opzet niet onthouden."""
+        if antwoord.beeld["scene"] == "kaart":
+            self.staat = "kaart"
+            return
         if antwoord.plek is not None:   # iets van eerder, opnieuw getoond
             self.plek = antwoord.plek
         else:
@@ -60,7 +63,7 @@ class Scherm:
     def situatie(self, berichten: list[dict]) -> str:
         """Voor het AI-model: wat ziet de gebruiker, en waar ging het net over?"""
         kort = lambda t: re.sub(r"\s+", " ", t)[:200]
-        delen = [f"On the screen now: {'the visual ' + repr(self.huidig.titel) if self.open else 'no visual'}."]
+        delen = [f"On the screen now: {'the visual ' + repr(self.huidig.titel) if self.open else 'a card with details' if self.staat == 'kaart' else 'no visual'}."]
         eerder = [b.titel for i, b in enumerate(self.beelden) if not (self.open and i == self.plek % len(self.beelden))]
         if eerder:
             delen.append(f"Shown earlier: {', '.join(repr(t) for t in eerder[-4:])}.")

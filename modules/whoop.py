@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 import httpx2
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from kern.agenten import Agent, Functie, NietBewaren
+from kern.agenten import Agent, Functie, Kaart, NietBewaren
 from kern.paneel import FOUT, GOED, LET_OP, paneel, regel
 
 log = logging.getLogger("jarvis")
@@ -228,18 +228,27 @@ def _van(dag) -> str:
     return "" if dag == datetime.now().date() else f" (from {dag:%A} {dag.day} {dag:%B})"
 
 
+NAAM = {"herstel": "recovery", "slaap": "sleep", "inspanning": "strain"}
+
+
 def zin(soort: str, c: dict | None) -> str:
+    """Kort, om te zeggen. De details staan op de kaart, zie details()."""
     if c is None:
-        naam = {"herstel": "recovery", "slaap": "sleep", "inspanning": "strain"}[soort]
-        return f"WHOOP has no {naam} score for you yet."
+        return f"WHOOP has no {NAAM[soort]} score for you yet."
     if soort == "herstel":
-        return (f"Your recovery is {c['procent']} percent{_van(c['dag'])}, with a resting heart rate of "
-                f"{c['hartslag']} and a heart rate variability of {c['hrv']} milliseconds.")
+        return f"Your recovery is {c['procent']} percent{_van(c['dag'])}."
     if soort == "slaap":
         uren, minuten = divmod(c["minuten"], 60)
-        score = "" if c["procent"] is None else f", a sleep performance of {c['procent']} percent"
-        return f"You slept {uren} hours and {minuten} minutes{score}{_van(c['dag'])}."
+        return f"You slept {uren} hours and {minuten} minutes{_van(c['dag'])}."
     return f"Your strain is {c['waarde']} out of 21{_van(c['dag'])}."
+
+
+def details(soort: str, c: dict) -> list[tuple[str, str]]:
+    if soort == "herstel":
+        return [("Resting heart rate", f"{c['hartslag']} beats per minute"), ("Heart rate variability", f"{c['hrv']} milliseconds")]
+    if soort == "slaap":
+        return [("Sleep performance", "No score yet" if c["procent"] is None else f"{c['procent']}%")]
+    return [("Strain scale", "0 is a day of rest, 21 is all out")]
 
 
 def onderwerpen(vraag: str) -> list[str]:
@@ -289,12 +298,21 @@ def start(jarvis, transport=None) -> None:
             cijfers = await w.cijfers()
         except WhoopFout as fout:
             return str(fout)
-        delen = [zin(s, cijfers[s]) for s in onderwerpen(vraag)]
+        gevraagd = onderwerpen(vraag)
+        delen = [zin(s, cijfers[s]) for s in gevraagd]
+        if len(gevraagd) > 2 and all(cijfers[s] for s in gevraagd):   # alles tegelijk: in één zin
+            uren, minuten = divmod(cijfers["slaap"]["minuten"], 60)
+            delen = [f"Recovery {cijfers['herstel']['procent']} percent, strain {cijfers['inspanning']['waarde']}, "
+                     f"and you slept {uren} hours and {minuten} minutes."]
         if EERDER.search(vraag):
             delen.insert(0, "I can only read your latest figures for now.")
         if WAAROM.search(vraag):
             delen.append("I only report the figures; I do not give health advice.")
-        return NietBewaren(" ".join(delen), NIET_BEWAARD)
+        regels = [r for s in gevraagd if cijfers[s] for r in details(s, cijfers[s])]
+        if not regels:
+            return NietBewaren(" ".join(delen), NIET_BEWAARD)
+        dagen = [(NAAM[s].capitalize(), f"{cijfers[s]['dag']:%A} {cijfers[s]['dag'].day} {cijfers[s]['dag']:%B}") for s in gevraagd if cijfers[s]]
+        return Kaart(" ".join(delen), "Whoop", "Your latest figures", regels, dagen, bewaar=NIET_BEWAARD)
 
     async def ontkoppel() -> str:
         if not w.gekoppeld():

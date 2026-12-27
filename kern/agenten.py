@@ -32,7 +32,8 @@ BEWERING = re.compile(
     r"\bI(?:['’]ve| have|['’]ll| will| shall|['’]m| am going to| just)(?: (?:now|just|already|also|gladly|certainly|"
     r"be sure to|make sure to|successfully|duly|then|happily))* " + _DOEN
     + r"|\b(?:your |the |a )?(?:reminder|alarm|timer|appointment|message|email) (?:is|has been|was) (?:now )?"
-    r"(?:set|added|scheduled|sent|created|cancell?ed|booked)\b", re.I)
+    r"(?:set|added|scheduled|sent|created|cancell?ed|booked)\b"
+    r"|\b(?:is|are|has been|have been) (?:now |already )?(?:added to|removed from|saved (?:in|to)|put on) your\b", re.I)
 
 MAX_TEKENS = 500  # een langere tekst is geen opdracht maar een verhaal
 
@@ -59,6 +60,20 @@ class MetBeeld(str):
     def __new__(cls, antwoord: str, beeld: dict, onderwerp: str = "", vervangt: bool = False, herstel=None, plek=None):
         nieuw = super().__new__(cls, antwoord)
         nieuw.beeld, nieuw.onderwerp, nieuw.vervangt, nieuw.herstel, nieuw.plek = beeld, onderwerp, vervangt, herstel, plek
+        return nieuw
+
+
+class Kaart(str):
+    """Elke agent geeft twee dingen: een korte zin om te zeggen, en een kaart met de details op het scherm.
+    Zet nooit dezelfde tekst in allebei. Anders dan een MetBeeld wordt een kaart niet onthouden: de cijfers erop
+    verouderen, en die van Whoop mogen niet bewaard blijven. Met `bewaar` komt ook de zin zelf niet in het gesprek."""
+
+    def __new__(cls, antwoord: str, titel: str, onder: str, regels, feiten=(), bewaar: str | None = None):
+        nieuw = super().__new__(cls, antwoord)
+        nieuw.bewaar = bewaar
+        nieuw.beeld = {"scene": "kaart", "titel": titel, "onder": onder,
+                       "stappen": [{"kop": k, "tekst": t} for k, t in regels],
+                       "feiten": [{"kop": k, "waarde": w} for k, w in feiten]}
         return nieuw
 
 
@@ -131,10 +146,9 @@ async def voer_uit(agenten: dict[str, Agent], berichten: list[dict], ai, scherm=
     if len(vraag) > MAX_TEKENS:
         return None
     if agenten and WAT_KUN_JE.match(vraag):
-        return "Ultron", (
-            "I can answer questions, think along and write text. I can also do this for you. "
-            "The sentences are examples; say it any way you like.\n"
-            + "\n".join(a.kan for a in agenten.values()))
+        return "Ultron", Kaart(
+            "We can simply talk, and I can do a few things for you as well. They are on your screen; say them any way you like.",
+            "What I can do", "Examples, not fixed commands", [(a.label, a.kan) for a in agenten.values()])
     bezig = ""
     try:
         for agent in agenten.values():

@@ -8,6 +8,14 @@ import httpx2
 from kern.ai import AFGEKAPT, AIFout
 
 
+# Een opdracht die hij niet kan uitvoeren. Alleen dan krijgt het model te horen dat het niets kan doen: bij gewone
+# vragen ("is 60 euros too expensive?") ging het daardoor zomaar weigeren.
+TAAK = re.compile(
+    r"^\W*(?:(?:hey|ok|okay|so|and|now|please|ultron|can you|could you|would you|will you|i want you to|go ahead and)\W+)*"
+    r"(?:set|add|send|e-?mail|mail|order|buy|book|call|phone|text|message|post|upload|turn|switch|play|open|delete|save|note|schedule|plan|pay|"
+    r"transfer|print|cancel|refund|publish|reserve|put|remind|start|lock|unlock)\b", re.I)
+
+
 class LokaalModel:
     label = "Local (free)"
     betaald = False
@@ -99,8 +107,11 @@ class LokaalModel:
         *eerder, laatste = berichten
         herinnering = (
             f"(Reply in {self.antwoordtaal}, unless this message explicitly asks for another language. "
-            "You cannot carry out tasks in this reply: never say that you did or will do something, say that you cannot.)"
-        )
+            "A short message such as 'why?' or 'the second one' is about the conversation above: work out what is meant and never ask the user to repeat it. "
+            + ("You cannot carry out tasks in this reply: never say that you did or will do something, say that you cannot.)"
+               if TAAK.match(laatste["content"]) else
+               "This is a conversation: answer the question itself, with your own view and the reason if asked for one. "
+               "Never claim that you did, set, sent or ordered something.)"))
         berichten = [*eerder, {**laatste, "content": f"{laatste['content']}\n\n{herinnering}"}]
         verzoek = {
             "model": self.model,

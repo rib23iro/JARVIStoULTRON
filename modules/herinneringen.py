@@ -8,7 +8,7 @@ import logging
 import re
 from datetime import datetime, timedelta
 
-from kern.agenten import JA, NEE, Agent, Functie, Verzoek
+from kern.agenten import JA, NEE, Agent, Functie, Kaart, Verzoek
 from kern.paneel import GOED, LET_OP, UIT, paneel, regel
 from kern.tijd import GETAL, vind_tijd
 
@@ -84,10 +84,6 @@ def wanneer(moment: datetime, nu: datetime) -> str:
     return f"{dag} at {moment:%H:%M}"
 
 
-def opsomming(delen: list[str]) -> str:
-    return "; ".join(delen[:-1]) + ("; and " if len(delen) > 1 else "") + delen[-1]
-
-
 class Herinneringen:
     def __init__(self, opslag, klok=datetime.now):
         self.opslag, self.klok = opslag, klok
@@ -160,9 +156,19 @@ class Herinneringen:
         if not rijen:
             return "You have no upcoming reminders."
         nu = self.klok()
-        delen = [f"{wanneer(datetime.fromisoformat(r['moment']), nu)}, {jouw(r['tekst'])}" for r in rijen]
-        extra = f" And {len(delen) - 8} more, later on." if len(delen) > 8 else ""
-        return f"You have {len(rijen)} reminder{'s' * (len(rijen) != 1)}: {opsomming(delen[:8])}.{extra}"
+        eerste = wanneer(datetime.fromisoformat(rijen[0]["moment"]), nu)
+        if len(rijen) == 1:
+            return f"You have 1 reminder: {eerste}, {jouw(rijen[0]['tekst'])}."
+        return self._kaart(f"You have {len(rijen)} reminders. The first one is {eerste}.", rijen)
+
+    def _welke(self, rijen: list[dict]) -> str:
+        return self._kaart(f"You have {len(rijen)} reminders. {WELKE}", rijen) if len(rijen) > 1 else f"{self.toon()} {WELKE}"
+
+    def _kaart(self, zin: str, rijen: list[dict]) -> Kaart:
+        nu = self.klok()
+        regels = [((w := wanneer(datetime.fromisoformat(r["moment"]), nu))[0].upper() + w[1:], jouw(r["tekst"])) for r in rijen[:12]]
+        meer = [("Also", f"{len(rijen) - 12} more, later on")] if len(rijen) > 12 else []
+        return Kaart(zin, "Your reminders", "What I will remind you of", regels, meer)
 
     def begrepen(self, v: Verzoek) -> str | None:
         """Het AI-model denkt dat je een herinnering wilt. Vroeg je er duidelijk om, dan zet hij hem;
@@ -221,7 +227,7 @@ class Herinneringen:
         passend = [r for r in rijen if zoek & (set(re.findall(r"\w+", r["tekst"].lower())) - VULWOORDEN)
                    or moment and datetime.fromisoformat(r["moment"]).time() == moment.time()] or rijen
         if len(passend) > 1:
-            return f"{self.toon()} {WELKE}"
+            return self._welke(rijen)
         r = passend[0]
         omschrijving = f"{wanneer(datetime.fromisoformat(r['moment']), self.klok())}: {jouw(r['tekst'])}"
 
@@ -260,7 +266,7 @@ class Herinneringen:
             if not passend and not zoek and len(rijen) == 1:
                 passend = rijen
         if len(passend) != 1:
-            return f"{self.toon()} {WELKE}"
+            return self._welke(rijen)
         self._verwijder(passend)
         r = passend[0]
         return f"Done. I cancelled the reminder {wanneer(datetime.fromisoformat(r['moment']), self.klok())}: {jouw(r['tekst'])}."

@@ -145,7 +145,7 @@ def test_tonen_en_annuleren(client):
     assert zeg(client, "What are my reminders?") == "You have no upcoming reminders."
     for v in ("Remind me at five to call Sam", "Remind me at six to order fabric", "Remind me at 8 to call Lisa"):
         zeg(client, v)
-    assert zeg(client, "Which reminders do I have?").startswith("You have 3 reminders: today at 17:00, call Sam;")
+    assert zeg(client, "Which reminders do I have?") == "You have 3 reminders. The first one is today at 17:00."
     assert "17:00: call Sam" in zeg(client, "Cancel the reminder to call Sam")
     assert "order fabric" in zeg(client, "Cancel my reminder", "The six o'clock one")
     assert len(gezet(client)) == 1

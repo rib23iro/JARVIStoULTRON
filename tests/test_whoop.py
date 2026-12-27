@@ -73,6 +73,7 @@ def vraag(client, tekst):
     delen = [json.loads(x) for x in r.text.splitlines()]
     gesprek = delen[0]["gesprek"]["id"]
     bewaard = client.get(f"/api/gesprekken/{gesprek}").json()["berichten"][-1]["tekst"]
+    vraag.kaart = json.dumps(next((d["beeld"] for d in delen if "beeld" in d), None))
     return "".join(d.get("stuk", "") for d in delen), bewaard
 
 
@@ -113,16 +114,19 @@ def test_state_werkt_maar_een_keer(client, nep):
 def test_antwoord_wordt_niet_bewaard(client):
     koppel(client)
     antwoord, bewaard = vraag(client, "Ultron, what's my recovery?")
-    assert "64 percent" in antwoord and "52" in antwoord and "71 milliseconds" in antwoord
+    assert antwoord.startswith("Your recovery is 64 percent") and "52" not in antwoord
+    kaart = vraag.kaart
+    assert "52 beats" in kaart and "71 milliseconds" in kaart and "64" not in kaart
+    assert not client.jarvis.scherm.beelden and "64" not in client.jarvis.scherm.situatie([{"role": "user", "content": "x"}])
     assert bewaard == NIET_BEWAARD
 
 
 def test_slaap_en_inspanning(client):
     koppel(client)
-    assert "7 hours and 12 minutes, a sleep performance of 85 percent" in vraag(client, "How did I sleep?")[0]
+    assert "7 hours and 12 minutes" in vraag(client, "How did I sleep?")[0]
     assert "strain is 8.4 out of 21" in vraag(client, "What is my strain today?")[0]
     alles = vraag(client, "Whoop")[0]
-    assert "recovery" in alles and "slept" in alles and "strain" in alles
+    assert "Recovery" in alles and "slept" in alles and "strain" in alles
     assert "do not give health advice" in vraag(client, "Why is my recovery low?")[0]
 
 

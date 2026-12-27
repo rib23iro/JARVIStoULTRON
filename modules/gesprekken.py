@@ -21,6 +21,8 @@ from kern.paneel import paneel, regel
 
 log = logging.getLogger("jarvis")
 
+ONTHOUD = 20  # berichten: ongeveer 10 keer over en weer, ook uit het vorige gesprek
+
 HOORT_BIJ_BEELD = re.compile(
     r"^\W*(?:(?:oh|ah|ok|okay)\W+)*(?:wow|cool|nice|great|beautiful|amazing|interesting|thanks?|thank you|lovely|awesome)\b.{0,30}$"
     r"|\b(?:it|its|they|them|their|this|that|these|those)\b", re.I)
@@ -89,7 +91,7 @@ class NieuwBericht(BaseModel):
     tekst: str = Field(default="", max_length=40000)
     gesprek_id: int | None = None
     gesproken: bool = False  # de vraag is ingesproken en het antwoord wordt voorgelezen
-    scherm: Literal["", "start", "info", "beeld"] = ""  # wat er nu op het scherm staat
+    scherm: Literal["", "start", "info", "beeld", "kaart"] = ""  # wat er nu op het scherm staat
     stap: int = 0  # en bij welke stap van de uitleg
     opnieuw: bool = False  # beantwoord de laatste, onbeantwoorde vraag alsnog
 
@@ -106,6 +108,16 @@ def start(jarvis) -> None:
     app, opslag, inst = jarvis.app, jarvis.opslag, jarvis.instellingen
     opslag.structuur("gesprekken", STRUCTUUR)
     lopend: dict[int, Lopend] = {}
+    with opslag.verbinding() as db:   # alles hierna is gezegd sinds Ultron draait
+        sinds = db.execute("SELECT COALESCE(MAX(id), 0) FROM berichten").fetchone()[0]
+
+    def eerder(db, gesprek_id, aantal):
+        """Elke "Hey Ultron" begint een nieuw gesprek. Zo weet hij toch nog waar jullie het net over hadden.
+        Komt uit de opslag: wis je een gesprek, dan is hij het ook hier kwijt."""
+        rijen = db.execute(
+            "SELECT rol AS role, tekst AS content FROM berichten WHERE id > ? AND gesprek_id != ? ORDER BY id DESC LIMIT ?",
+            (sinds, gesprek_id, max(0, aantal))).fetchall()
+        return [dict(r) for r in reversed(rijen)]
 
     def zoek(db, gesprek_id):
         rij = db.execute("SELECT * FROM gesprekken WHERE id = ?", (gesprek_id,)).fetchone()
@@ -128,7 +140,9 @@ def start(jarvis) -> None:
                     "SELECT rol AS role, tekst AS content FROM berichten WHERE gesprek_id = ? ORDER BY id",
                     (gesprek_id,),
                 ).fetchall()
-            rijen = [dict(r) for r in rijen]
+                rijen = [dict(r) for r in rijen]
+                if gesproken:
+                    rijen = eerder(db, gesprek_id, ONTHOUD - len(rijen)) + rijen
             TUSSENDOOR.set(lambda tekst: bezig.wachtrij.put_nowait({"tussendoor": tekst}))
             if gedaan := await voer_uit(jarvis.agenten, rijen, ai, jarvis.scherm):
                 bron, bezig.tekst = gedaan

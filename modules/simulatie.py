@@ -12,7 +12,7 @@ import re
 import unicodedata
 
 from kern.agenten import Agent, Functie, HoudBeeld, MetBeeld, meld_tussendoor
-from modules.uitleg import BEURS, EIGEN_ONDERWERPEN
+from modules.uitleg import BEURS, eigen_beeld
 
 _BELEEFD = r"^\W*(?:(?:hey|so|ok|okay|and|now|please|can you|could you|would you|will you|i want you to|ultron)\W+)*"
 _BEELD = r"(?:visual|visuali[sz]ation|simulation|animation|drawing|scene)"
@@ -435,8 +435,7 @@ class Simulatie:
             return None
         rest = re.sub(r"^(?:how|what it looks like when|what happens when) ", "", gevonden["rest"], flags=re.I)
         if BEURS.search(rest):
-            eigen = EIGEN_ONDERWERPEN["beurs"]
-            return MetBeeld(" ".join(s["tekst"] for s in eigen["stappen"]), {"scene": "beurs", **eigen})
+            return eigen_beeld("beurs")
         dingen, onbekend = ontleed(rest)
         if not dingen and not gevonden["zeker"]:
             return None      # 'show me the Roman Empire': daar weet Wikipedia meer van

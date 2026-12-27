@@ -35,6 +35,7 @@ GEWOON = set("""the that this those these show shows shown showed see saw look l
 TERUG = re.compile(r"\b(?:back|previous|before|return|earlier|last|other|undo)\b", re.I)
 WEG = re.compile(r"\b(?:clos\w*|hid\w*|away|off|rid|enough|clear\w*|wipe|disappear|vanish|shut|dismiss|remove|gone|look\w*|see\w*|done|stop)\b", re.I)
 VERDER = re.compile(r"\b(?:next|step|part|further|forward|on|skip|continue|after)\b", re.I)
+NOG_EENS = re.compile(r"\b(?:again|repeat|sa(?:y|id)|hear|heard|catch|caught|miss(?:ed)?|pardon|sorry|once more|one more time|listening|huh|what was that|louder)\b", re.I)
 STAP_TERUG = re.compile(r"\b(?:back|previous|before|last|earlier)\b", re.I)
 
 
@@ -96,6 +97,8 @@ def start(jarvis) -> None:
     s.zoek_terug = zoek_terug
 
     def terug():
+        if s.staat == "kaart":
+            return Bedien("Back to the main screen.", doe="info")
         if not s.open:
             return toon(s.plek) if s.beelden else "There is nothing to go back to yet."
         if s.plek > 0:
@@ -103,7 +106,7 @@ def start(jarvis) -> None:
         return Bedien(random.choice(("Back to the main screen.", "Going back.")), doe="info")
 
     def dicht():
-        if s.open:
+        if s.open or s.staat == "kaart":
             return Bedien(random.choice(("Closed.", "Done.", "Very well, it is gone.")), doe="dicht")
         return afscheid() if s.staat == "info" else "There is nothing open to close."
 
@@ -172,13 +175,13 @@ def start(jarvis) -> None:
             Functie("go_back", "return to the screen or visual that was open before this one", lambda v: terug() if TERUG.search(v.vraag) else None),
             Functie("show_earlier_visual", "show a visual, picture or animation from earlier in the conversation once more",
                     lambda v: zoek_terug(v.vraag), lambda b: bool(s.beelden)),
-            Functie("close_screen", "close, hide or put away what is on the screen now", lambda v: dicht() if WEG.search(v.vraag) else None, beeld_open),
+            Functie("close_screen", "close, hide or put away what is on the screen now", lambda v: dicht() if WEG.search(v.vraag) else None, lambda b: s.open or s.staat == "kaart"),
             Functie("main_screen", "go to the main info screen or dashboard", lambda v: info() if re.search(r"\b(?:screen|dashboard|home|overview|page|panels?|main)\b", v.vraag, re.I) else None),
             Functie("next_step", "go to the next step of the visual on the screen", lambda v: stap(1) if VERDER.search(v.vraag) else None, beeld_open),
             Functie("previous_step", "go one step back within the visual on the screen", lambda v: stap(-1) if STAP_TERUG.search(v.vraag) else None, beeld_open),
             Functie("pause_visual", "freeze the moving visual on the screen", lambda v: Bedien("Paused.", doe="pauze"), beeld_open),
             Functie("repeat_answer", "the user did not hear or catch the last answer and wants to hear it once more",
-                    lambda v: herhaal(v.berichten), lambda b: len(b) > 1),
+                    lambda v: herhaal(v.berichten) if NOG_EENS.search(v.vraag) else None, lambda b: len(b) > 1),
             Functie("goodbye", "the user says goodbye, is leaving right now, or needs nothing more from you", lambda v: afscheid()),
         ],
     )
